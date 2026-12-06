@@ -4,7 +4,7 @@ North is down or switched off on this machine: this session runs with only the T
 skills and the permission rules in settings.json). Do game work as usual, with these differences, which win over any
 rule below that names north tooling:
 
-- Do not run `north`, `safe-push`, `verify-north` or any fleet, lander, ledger or convo command; they may be what is broken.
+- Do not run `north`, `safe-push`, `verify-north` or any lander command; they may be what is broken.
 - Work in a git worktree of the game repository. Land by pushing a branch, `git push origin HEAD:refs/heads/mayday/<topic>`;
   pushing to main is refused here, and the lander takes the branch once north is back (climb with `mayday 0`).
 - Builds run without north's capacity admission: run one heavy build at a time and use `nice -n 10`.

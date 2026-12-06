@@ -16,14 +16,12 @@ printf 'runtime   current=%s stable=%s executable=%s\n' "${current:0:10}" "${sta
 [[ -z "$stable" || "$stable" == "$current" ]] || drift+=("current ${current:0:10} is not the stable pin ${stable:0:10}")
 
 if systemctl --user show-environment >/dev/null 2>&1; then
-  fleet=$(systemctl --user is-active fleet-tick.timer 2>/dev/null)
   landers=$(systemctl --user list-units --state=active --plain --no-legend 'north-land@*.service' 2>/dev/null | wc -l)
   hold=$(systemctl --user is-active north-stable-hold.service 2>/dev/null)
 else
-  fleet=unknown landers=unknown hold=unknown
+  landers=unknown hold=unknown
 fi
-printf 'units     fleet-tick=%s landers-active=%s stable-hold=%s\n' "$fleet" "$landers" "$hold"
-[[ "$recorded" == L0 || "$fleet" != active ]] || drift+=("fleet-tick is active at $recorded")
+printf 'units     landers-active=%s stable-hold=%s\n' "$landers" "$hold"
 [[ -z "$stable" || "$hold" != inactive ]] || drift+=("a stable pin is set but north-stable-hold is not holding the promotion lock")
 
 session=none tier0="not in a session"

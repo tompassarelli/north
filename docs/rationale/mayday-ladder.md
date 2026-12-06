@@ -8,7 +8,7 @@ The ladder is a way down that does not need it. Its scripts are bash under `harn
 | Level | Command | What runs | Depends on |
 | --- | --- | --- | --- |
 | 0 | `mayday 0` | full north: starts every unit `mayday` recorded as stopped | everything |
-| 1 | `mayday 1` | north without the fleet: stops `fleet-tick.timer` and `north-dispatch-mirror.timer` here and `north-dispatch.timer` on the dispatch host | systemd, ssh to the dispatch host |
+| 1 | `mayday 1` | north: starts the north units `mayday` recorded as stopped; since the fleet's removal (north#1650) there is no fleet unit left to stop | systemd |
 | 2 | `mayday 2` | Claude Code on a profile of north with hooks, skills, policy and the Bash sandbox; `--relink-stable` first points `current` at the stable pin | a healthy north runtime |
 | 3 | `mayday 3` | vanilla Claude Code with only the portable core: rules, skills and deny rules, no hooks | bash, jq, the Claude Code runtime |
 | 4 | `mayday 4` | raw Claude Code with empty settings | the Claude Code runtime |

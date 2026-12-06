@@ -12,17 +12,11 @@ while (($#)); do case $1 in
   [0-4]|L[0-4]) level=${1#L} ;; --dry-run) dry=1 ;; --no-launch) launch="" ;; --stop-north) stop_north=1 ;;
   --relink-stable) relink=1 ;; --self-test) self_test=1 ;; --t3) t3=1 ;; --account) account=$2; shift ;; --repo) repo=$2; shift ;;
   *) echo "mayday: unknown argument $1; $usage" >&2; exit 64 ;; esac; shift; done
-fleet_local="fleet-tick.timer"
-fleet_remote=${MAYDAY_DISPATCH_HOST:-nexus}:fleet-tick.timer
 north_globs="north-*.timer north-*.service agent-runtime-update.timer verify-north.timer"
 elapsed() { printf '%s' $((($(date +%s%N) - t0) / 1000000)); }
 run() { if [[ -n "$dry" ]]; then printf 'would run: %s\n' "$*"; else "$@" || printf 'mayday: failed (continuing): %s\n' "$*" >&2; fi; }
 on() { local host=$1; shift; if [[ "$host" == local ]]; then run systemctl --user "$@"; else run timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" systemctl --user "$@"; fi; }
 record() { [[ -n "$dry" ]] || printf '%s %s %s\n' "$1" "$2" "$3" >>"$ms/stopped"; }
-stop_fleet() {
-  local unit; for unit in $fleet_local; do on local stop "$unit"; record local "$unit" fleet; done
-  on "${fleet_remote%%:*}" stop "${fleet_remote#*:}"; record "${fleet_remote%%:*}" "${fleet_remote#*:}" fleet
-}
 stop_north_units() {
   local unit; for unit in $(systemctl --user list-units --state=active --plain --no-legend $north_globs 2>/dev/null | awk '{print $1}'); do
     on local stop "$unit"; record local "$unit" north; done
@@ -51,13 +45,13 @@ note_level() {
 mkdir -p -m 700 "$ms"
 case $level in
   0) start_recorded all ;;
-  1|2) start_recorded north; stop_fleet; [[ -z "$relink" ]] || relink_stable ;;
-  3|4) stop_fleet; [[ -z "$stop_north" ]] || stop_north_units ;;
+  1|2) start_recorded north; [[ -z "$relink" ]] || relink_stable ;;
+  3|4) [[ -z "$stop_north" ]] || stop_north_units ;;
 esac
 note_level
 [[ -z "$t3" ]] || { [[ -z "$dry" && -n "$launch" ]] || exit 0; exec "$here/mayday-t3" "$level" --account "$account" --repo "$repo"; }
 case $level in
-  0|1) printf 'mayday: L%s recorded in %s ms; start the native TUI with: north\n' "$level" "$(elapsed)" ;;
+  0|1) printf 'mayday: L%s recorded in %s ms\n' "$level" "$(elapsed)" ;;
   2) printf 'mayday: L2 recorded in %s ms; Claude Code with north hooks: claude-%s; T3 Code: mayday 2 --t3\n' "$(elapsed)" "$account"
      [[ -n "$dry" || -z "$launch" ]] || { cd "$repo" && exec "$HOME/.local/bin/claude-$account"; } ;;
   3|4) [[ -z "$dry" && -z "$launch" ]] || exec "$here/mayday-claude" "$level" ${dry:+--dry-run} --account "$account" --repo "$repo" ;;
