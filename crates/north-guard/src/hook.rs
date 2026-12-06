@@ -94,7 +94,6 @@ const PRE_BASH: &[Guard] = &[
     Guard("north-hook", crate::guard::masked_pipeline::decide),
     Guard("north-hook", crate::guard::node_modules_write::decide),
     Guard("north-hook", crate::guard::native_evidence::evaluate),
-    Guard("north-hook", crate::guard::issue_close::close),
     Guard("north-hook", crate::guard::issue_shrink::evaluate),
     Guard("north-hook", crate::guard::sops_decrypt::evaluate),
     Guard("north-hook", crate::guard::public_text::evaluate),

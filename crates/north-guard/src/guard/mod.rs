@@ -58,7 +58,6 @@ pub mod resource_safe_search;
 mod search_words;
 pub mod subagent_teardown;
 mod recommend_acts_tests;
-pub mod issue_close;
 pub mod recommend_acts;
 pub mod unanswered;
 mod unanswered_tests;
