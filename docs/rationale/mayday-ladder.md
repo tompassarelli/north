@@ -26,7 +26,7 @@ It builds both directories beside the old ones and swaps them in by rename, keep
 
 `mayday --self-test` builds the bundle from its tree into a scratch directory, then for that bundle and the installed one resolves levels 3 and 4 with the stripped PATH and prints the exact command each would exec.
 It fails when the PATH still reaches `north`, when the config directory, the runtime or the account token is missing, or when the level 3 settings carry no deny list. It makes no model call and takes about 0.2 s.
-It is the land check `mayday-self-test` on lanes that change `harness/mayday/`, and the guard of hold H5 in `harness/holdlist.toml`.
+It is the after-landing check `mayday-self-test` on landings that change `harness/mayday/`, run on the landing host outside the confinement because it reads that host's runtime, token and south checkout, so `harness/mayday/` is ring-0 and a change to it gets the security read; it is the guard of hold H5 in `harness/holdlist.toml`.
 
 ## When the script is broken
 

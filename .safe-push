@@ -4,7 +4,7 @@
 	queue = lander
 	lander-host = whiterabbit
 	push-app = lander
-	remote-hosts = gex45 cpx62b
+	remote-hosts = gex45
 	after-runs = 1
 	warm = "CARGO_TARGET_DIR=target ./bin/land-shell --dev -- cargo clippy --all-targets --workspace --locked --offline -- -D warnings && CARGO_TARGET_DIR=target ./bin/land-shell --dev -- cargo nextest run --workspace --locked --offline --no-run"
 [mutant]
@@ -33,7 +33,7 @@
 	check = @lane,** :: north land scan safe-push-keys ${SAFE_PUSH_LAND_BASE}..${SAFE_PUSH_LAND_HEAD}
 	check = @enqueue,** :: north land scan leftovers ${SAFE_PUSH_LAND_BASE}..${SAFE_PUSH_LAND_HEAD}
 	check = @enqueue,harness/ :: north check harness tree-policy
-	check = harness/mayday/ :: harness/mayday/mayday --self-test # mayday-self-test
+	after = harness/mayday/ :: harness/mayday/mayday --self-test # mayday-self-test
 	check = .,:(exclude)third-party/BUCK,:(exclude)third-party/fixups/ :: CARGO_TARGET_DIR=target ./bin/land-shell --dev -- cargo nextest run --locked --offline --no-tests=fail ${SAFE_PUSH_LAND_PACKAGES:---workspace} $([[ ${SAFE_PUSH_LAND_PACKAGES:-} == '-p north' ]] || echo --lib) --bins $([[ -z ${SAFE_PUSH_LAND_AFTER:-} ]] || echo --no-fail-fast) ${SAFE_PUSH_LAND_IT:---test it -E kind(lib)|kind(bin)|kind(test)}
 	check = "@rust-input,src/,crates/,tests/,examples/,harness/,Cargo.toml,Cargo.lock,build.rs,rust-toolchain.toml,structure/,structure.toml :: CARGO_TARGET_DIR=target ./bin/land-shell --dev -- cargo nextest run --locked --offline --no-tests=fail -p north-base -p north-code-health -p north-guard -p north-runtime --lib -E '(binary_id(=north-code-health) & test(=code_health::habits_tests::the_north_tree_keeps_its_rust_habits)) | (binary_id(=north-guard) & test(=guard::heavy_command_tests::a_build_beside_a_file_or_index_write_is_refused_and_a_read_only_one_still_offloads)) | (binary_id(=north-base) & test(=run_time_data::tests::every_default_on_main_declares_a_range_it_sits_inside)) | (binary_id(=north-base) & test(=run_time_data::tests::every_entry_of_an_array_of_tables_keeps_the_keys_all_earlier_entries_had)) | (binary_id(=north-runtime) & test(=runtime::reuse::tests::every_file_a_source_embeds_at_compile_time_counts_as_a_rust_input)) | (binary_id(=north-runtime) & test(=runtime::reuse::tests::no_source_or_test_embeds_a_table_the_runtime_reads_from_its_tree))'"
 	check = crates/north-land-sandbox/,crates/north-base/src/verdict_cache/,Cargo.lock :: CARGO_TARGET_DIR=target ./bin/land-shell --dev -- cargo nextest run --locked --offline --no-tests=fail -p north-land-sandbox --test enforce
@@ -66,6 +66,8 @@
 	machine-bound = reads the south checkout beside north, which no lane tree holds, so the operator schemas are judged on the build host that owns it :: CARGO_TARGET_DIR=target ./bin/head-north --code src/cli/operator/ config operator check $HOME/code/south/main # hardcoded-repo-path:allow
 	machine-bound = reads the south checkout beside north, which no lane tree holds, so a template value equal to the owner's is judged on the build host that owns it :: CARGO_TARGET_DIR=target ./bin/head-north --code src/cli/operator/ config operator check src/cli/operator/template --distinct-from $HOME/code/south/main # hardcoded-repo-path:allow
 	machine-bound = resolves this host's Claude Code runtime, account token file and south checkout, which no Actions runner holds :: harness/mayday/mayday --self-test # mayday-self-test
+	local-only = it checks the mayday ladder of the host that lands, its Claude Code runtime, account token file, south checkout and the PATH levels 3 and 4 run with, which a build host's offload slot does not hold :: harness/mayday/mayday --self-test # mayday-self-test
+	after-only = it checks the mayday ladder of the landing host with landed code only, since harness/mayday/ is ring-0 and the step runs outside the confinement :: harness/mayday/mayday --self-test # mayday-self-test
 	machine-bound = "needs ~/code checkouts, a systemd user manager, live agent state or shellcheck 0.11 (harness/machine-bound-tests) :: CARGO_TARGET_DIR=target ./bin/head-north land tests --select changed --only machine-bound"
 	runner = build-host
 	reports-all = it names every BUCK file that differs from what north buck targets writes, not only the first :: CARGO_TARGET_DIR=target ./bin/head-north --code crates/north-buck/src/,crates/north-build-system/src/,src/cli/ --no-build buck targets --check
