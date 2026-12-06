@@ -17,6 +17,7 @@ pub mod betterleaks;
 pub mod harness;
 pub mod signin;
 pub mod decision_log;
+pub mod box_oracles;
 pub mod issue_scope;
 pub mod disk_budget;
 pub mod disk_line;
