@@ -46,6 +46,21 @@ The owner had an outside model review this inventory and the coordinator's ten p
 
 The review also fixes the Phase 2 cut order and the Phase 3 not-ready thresholds; north#1650 holds them, and the Phase 2 cut plan (docs/rationale/core-cut-plan.md, its own box) verifies each edge against the code.
 
+## Cut-over (2026-12-06)
+
+The owner asked on 2026-12-06 to cut over at once instead of waiting out a measured week, so Phase 3 is judged on the 16 days the laptop already ran the core alone (2026-11-20 to 2026-12-06), while the owner worked from plain sessions and north only checked and landed.
+
+- Landing: 30 landings across the owner's repositories went from queue to main in a median 9 s and 11 s at the 90th percentile (each ticket's queue time against the lander journal's landed line); the threshold was 3 minutes.
+- Desktop stalls: the seat probe keeps about 3.5 days of samples, so only 2026-12-02 7:05 PM onward is measured. It holds 7 synced writes over 1 s (1.0 to 1.9 s), none near the 3 s breaker trip, and at none of them was a north unit doing more than its 20-second follow. The breaker last tripped on 2026-11-20 at 11:33 PM. The threshold of no write over 1 s is not met, and no stall points at north.
+- Red main: four marks were stuck, each explained and none a broken tree.
+  - north, from 2026-11-20: firn's north-switch package linked a `north` into the home-manager profile that mayday levels 3 and 4 keep on their PATH, and the self-test ran in a build host's offload slot that holds no south checkout. Fixed in firn 62fe0be9 and f202067eb1, which runs the self-test after landing on the landing host outside the confinement and makes `harness/mayday/` ring-0; main was green again at f202067eb1.
+  - firn, from 2026-11-24, and makgora, from 2026-11-15: a red made only of failed check steps ended only when a later green run happened to select those steps. The green run now reruns them (ad4da75a53, north#1660); firn's six steps reran green at 7fb841d0. makgora's farm passed at its main head on 2026-12-06 (Actions run 47603041529), which ended its episode.
+  - A nameless mark from 2026-11-14, before the cut, which the whole-workspace green run of 235b8b57ca had already covered.
+- Harness: the skills, agent definitions and guard messages that named verbs the cut removed were rewritten or retired, and the coordinator agent definition is gone (6877ef2f8e, 7d4a2abe4c, 01c52138ae, south 80f8fe54).
+- Leftovers that could only fail were removed: `north land break-glass`, whose approval read the removed gates (1a11a1a1b0); the broker's `north threads` forward (1bd6966283) and the ledger key it loaded on agent hosts (firn 7fb841d0 and d162e611, south d2ca14ab); automation-chrome's private desktop launcher (5990507d9a); mayday's fleet-tick stop (16437eeeb6); and the deleted cpx62b as an outbox host of north's lander.
+
+From here Phase 4's rule stands: a part returns only after the owner has hit the same bottleneck three times by hand, behind its own switch and with its own measured verdict.
+
 ## Evidence sources
 
 Each figure was read on 2026-11-16 from one of these sources; the 14-day windows end then.
