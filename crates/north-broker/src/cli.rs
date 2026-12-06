@@ -23,7 +23,7 @@ serve         run it. As a system service (the default) it listens on /run/north
               when no system broker answers
               --agent-socket PATH --agent-gid GID also listens there for the agent user: the socket and its directory belong to group GID
               (mode 0660 and 0750), so a user outside that group gets EACCES; SO_PEERCRED then picks the policy caller, and
-              only typed requests are answered (token, inspect, threads forward); without it nothing listens for an agent
+              only typed requests are answered (token, inspect); without it nothing listens for an agent
 github-token  print an installation token for the app, limited to the repositories and permissions named (metadata read is
               always added); without --repo or --permission the caller's whole ceiling is granted; --valid-for SECONDS (up to 3300, default 2700)
               returns only a token with at least that long to live, minting a new one when the held one has less, so a token

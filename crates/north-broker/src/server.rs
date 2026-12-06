@@ -12,11 +12,10 @@ use north_base::platform::broker_wire::{Request, Response, read_request, write_r
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::credentials::{LEDGER_KEY_FILE, Source};
+use crate::credentials::Source;
 use crate::github::{Minted, Minter, app};
 use crate::policy::{Caller, Child, Permissions, Policy, Rules};
 use crate::proxy::{Provider, providers, split};
-use crate::threads::Threads;
 
 const REUSE_MARGIN: i64 = 300;
 const LONGEST_VALIDITY: i64 = 3300;
@@ -34,7 +33,7 @@ pub struct Peer {
     pub unit: String,
 }
 
-/// What a listener answers: `Open` the whole broker, `Typed` only the requests whose every field the broker reads as a value (a token ask, an inspect, a ledger forward), never a cloud call forwarded as plain HTTP.
+/// What a listener answers: `Open` the whole broker, `Typed` only the requests whose every field the broker reads as a value (a token ask, an inspect), never a cloud call forwarded as plain HTTP.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Surface {
     Open,
@@ -57,7 +56,6 @@ pub struct Broker {
     policy: Policy,
     minter: Minter,
     providers: Vec<Provider>,
-    threads: Threads,
     state: Mutex<State>,
     slots: Mutex<HashMap<u32, usize>>,
     active: AtomicUsize,
@@ -66,12 +64,11 @@ pub struct Broker {
 
 impl Broker {
     pub fn new(policy: Policy, source: Source) -> Self {
-        let identity = source.path(LEDGER_KEY_FILE);
-        Self::with(policy, Minter::new(source), providers(), Threads::new(std::env::current_exe().unwrap_or_default(), identity))
+        Self::with(policy, Minter::new(source), providers())
     }
 
-    pub fn with(policy: Policy, minter: Minter, providers: Vec<Provider>, threads: Threads) -> Self {
-        Self { policy, minter, providers, threads, state: Mutex::default(), slots: Mutex::default(), active: AtomicUsize::new(0), last: Mutex::new(Instant::now()) }
+    pub fn with(policy: Policy, minter: Minter, providers: Vec<Provider>) -> Self {
+        Self { policy, minter, providers, state: Mutex::default(), slots: Mutex::default(), active: AtomicUsize::new(0), last: Mutex::new(Instant::now()) }
     }
 
     /// How long it has gone without a request, or None while one is in flight.
@@ -157,8 +154,7 @@ impl Broker {
             ("POST", "/github/token") => self.github_token(peer, caller, &body, now),
             ("POST", "/github/inspect") => (self.inspect(peer, &body), "github inspect".to_owned()),
             ("POST", "/github/child") => self.github_child(peer, caller, &body, now),
-            ("POST", "/threads/forward") => self.threads_forward(caller, &body),
-            (_, target) if surface == Surface::Typed => (Response::refusal(404, "this socket answers token, inspect and threads requests only"), format!("{:?}", route(target))),
+            (_, target) if surface == Surface::Typed => (Response::refusal(404, "this socket answers token and inspect requests only"), format!("{:?}", route(target))),
             (_, target) => self.proxy(caller, request, target),
         };
         let verdict = if answer.status / 100 == 2 { "granted".to_owned() } else { format!("refused: {}", error_of(&answer)) };
@@ -192,14 +188,6 @@ impl Broker {
         })();
         match granted {
             Ok(minted) => (Response::json(200, &grant_json(&minted, true)), what),
-            Err((status, why)) => (Response::refusal(status, &why), what),
-        }
-    }
-
-    fn threads_forward(&self, caller: &Caller, body: &Value) -> (Response, String) {
-        let what = format!("threads {:?}", body["verb"].as_str().unwrap_or_default());
-        match self.threads.forward(caller, body) {
-            Ok(answer) => (Response::json(200, &answer), what),
             Err((status, why)) => (Response::refusal(status, &why), what),
         }
     }

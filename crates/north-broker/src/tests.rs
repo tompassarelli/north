@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
@@ -16,7 +15,6 @@ use crate::github::Minter;
 use crate::policy::Policy;
 use crate::proxy::providers;
 use crate::server::{Broker, Peer, Surface, peer};
-use crate::threads::Threads;
 
 const NOW: i64 = 1_800_000_000;
 const CALLER_SOCKET: &str = "NORTH_BROKER_TEST_CALLER_SOCKET";
@@ -99,7 +97,7 @@ fn broker(github: &str, digitalocean: &str, uid: u32) -> (tempfile::TempDir, Bro
     minter.api = github.to_owned();
     let mut cloud = providers();
     cloud.iter_mut().for_each(|provider| digitalocean.clone_into(&mut provider.upstream));
-    (directory, Broker::with(Policy::parse(&POLICY.replace("1001", &uid.to_string())).unwrap(), minter, cloud, Threads::new(PathBuf::new(), None)))
+    (directory, Broker::with(Policy::parse(&POLICY.replace("1001", &uid.to_string())).unwrap(), minter, cloud))
 }
 
 fn call(broker: &Broker, uid: u32, method: &str, target: &str, headers: &[(&str, &str)], body: &Value) -> (u16, Value) {
@@ -232,7 +230,7 @@ fn a_held_installation_token_wider_than_the_callers_ceiling_is_refused_and_the_s
     let broker_under = |policy: &str| {
         let mut minter = Minter::new(Source::Directory(keep.path().to_path_buf()));
         minter.api = "http://127.0.0.1:9".to_owned();
-        Broker::with(Policy::parse(policy).unwrap(), minter, providers(), Threads::new(PathBuf::new(), None))
+        Broker::with(Policy::parse(policy).unwrap(), minter, providers())
     };
     let file = keep.path().join(INSTALLATION_TOKEN_FILE);
     let held = |scope: &str| format!("token: ghs_held\nexpires_at: {}\n{scope}\n", Timestamp::from_unix_seconds(NOW + 3600).iso());
@@ -282,6 +280,8 @@ fn a_lane_only_session_gets_no_github_token_and_no_cloud_call() {
     };
     assert_eq!(ask("/github/token", &[]), 403);
     assert_eq!(ask("/digitalocean/v2/customers/my/balance", &[("Authorization", "Bearer placeholder")]), 403);
+    let cloud = Request { method: "GET".to_owned(), target: "/hcloud/v1/servers".to_owned(), ..Request::default() };
+    assert_eq!(broker.handle_on(Surface::Typed, &Peer { uid: 1001, pid: 1, lane_only: false, no_new_privs: false, unit: "-".to_owned() }, &cloud, NOW).status, 404);
 }
 
 #[test]
@@ -370,56 +370,4 @@ fn create_repository_is_always_private() {
         assert_eq!(call(&broker, 1001, method, target, &headers, &private).0, 403, "{method} {target} was not refused");
     }
     assert_eq!(seen.lock().unwrap().len(), 1, "a call other than POST /user/repos reached GitHub");
-}
-
-const THREADS_POLICY: &str = "[[caller]]\nuid = 1001\nthreads = [\"claim\", \"note\"]\n";
-
-fn forward(broker: &Broker, surface: Surface, uid: u32, body: &Value) -> (u16, Value) {
-    let request = Request { method: "POST".to_owned(), target: "/threads/forward".to_owned(), headers: Vec::new(), body: body.to_string().into_bytes() };
-    let answer = broker.handle_on(surface, &Peer { uid, pid: 1, lane_only: false, no_new_privs: false, unit: "-".to_owned() }, &request, NOW);
-    (answer.status, serde_json::from_slice(&answer.body).unwrap_or(Value::Null))
-}
-
-fn recording_north(directory: &std::path::Path) -> std::path::PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let program = directory.join("north");
-    std::fs::write(&program, format!("#!/bin/sh\necho \"$@\" >{dir}/arguments\ncat >{dir}/stdin\necho \"$NORTH_LEDGER_IDENTITY\" >{dir}/identity\necho ledger answered\n", dir = directory.display())).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    program
-}
-
-#[test]
-fn the_ledger_forward_runs_only_the_verbs_a_caller_is_listed_for_with_values_never_paths() {
-    let directory = tempfile::tempdir().unwrap();
-    let broker = Broker::with(Policy::parse(THREADS_POLICY).unwrap(), Minter::new(Source::Directory(directory.path().to_path_buf())), Vec::new(), Threads::new(recording_north(directory.path()), Some(PathBuf::from("/keys/threads-ledger.key"))));
-
-    let (status, answer) = forward(&broker, Surface::Typed, 1001, &json!({ "verb": "claim", "arguments": ["north#1041", "--by", "w6"], "stdin": "note" }));
-    assert_eq!((status, answer["code"].as_i64(), answer["stdout"].as_str()), (200, Some(0), Some("ledger answered\n")), "{answer}");
-    assert_eq!(std::fs::read_to_string(directory.path().join("arguments")).unwrap(), "threads claim north#1041 --by w6\n");
-    assert_eq!(std::fs::read_to_string(directory.path().join("stdin")).unwrap(), "note");
-    assert_eq!(std::fs::read_to_string(directory.path().join("identity")).unwrap(), "/keys/threads-ledger.key\n");
-
-    std::fs::remove_file(directory.path().join("arguments")).unwrap();
-    for body in [json!({ "verb": "ingest", "arguments": [] }), json!({ "verb": "claim", "arguments": ["/home/operator/.ssh/id"] }), json!({ "verb": "claim", "arguments": ["a/../b"] }), json!({ "verb": "claim; id" }), json!({ "verb": "claim", "arguments": ["--file=/home/operator/.ssh/id"] }), json!({ "verb": "claim", "arguments": ["north/relative"] }), json!({ "verb": "claim", "arguments": ["--unknown", "north#1"] }), json!({ "verb": "note", "arguments": ["north#1", "../x"] }), json!({ "verb": "note", "arguments": ["north#1", "-x"] })] {
-        assert_eq!(forward(&broker, Surface::Typed, 1001, &body).0, 403, "{body}");
-    }
-    assert_eq!(forward(&broker, Surface::Typed, 1002, &json!({ "verb": "claim" })).0, 403);
-    assert!(!directory.path().join("arguments").exists(), "a refused request ran a command");
-    assert_eq!(forward(&broker, Surface::Typed, 1001, &json!({ "verb": "note", "arguments": ["north#1041", "see", "crates/x.rs"] })).0, 200);
-    assert_eq!(std::fs::read_to_string(directory.path().join("arguments")).unwrap(), "threads note north#1041 see crates/x.rs\n");
-
-    let cloud = Request { method: "GET".to_owned(), target: "/hcloud/v1/servers".to_owned(), ..Request::default() };
-    assert_eq!(broker.handle_on(Surface::Typed, &Peer { uid: 1001, pid: 1, lane_only: false, no_new_privs: false, unit: "-".to_owned() }, &cloud, NOW).status, 404);
-}
-
-#[test]
-fn a_host_with_no_agent_login_configured_forwards_nothing_to_the_ledger() {
-    let directory = tempfile::tempdir().unwrap();
-    let program = recording_north(directory.path());
-    for policy in [Policy::for_user(1001), Policy::parse(POLICY).unwrap()] {
-        let broker = Broker::with(policy, Minter::new(Source::Directory(directory.path().to_path_buf())), Vec::new(), Threads::new(program.clone(), None));
-        assert_eq!(forward(&broker, Surface::Open, 1001, &json!({ "verb": "claim", "arguments": ["north#1"] })).0, 403);
-    }
-    assert!(!directory.path().join("arguments").exists(), "a caller with no threads list ran a command");
-    assert_eq!(Policy::parse(POLICY).unwrap().caller(1001).unwrap().threads, Vec::<String>::new());
 }
