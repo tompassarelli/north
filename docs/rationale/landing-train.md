@@ -1203,7 +1203,7 @@ Rules adopted, each in its owner:
 
 Urgent lanes (2026-11-05): a fix that unblocks the queue itself waited behind 45 lanes after the morning fan-out. `north land urgent TICKET --reason TEXT` marks a queued ticket so the lander orders it with red fixes, ahead of older tickets, in both the batch queue and the per-lane prechecks. The coordinator or a lead sets it; the reason is kept on the ticket.
 
-Urgent fixes use the installed north (2026-11-15): from 3:31 to 3:41 PM an accepted urgent fix waited 600 s on `north runtime build-ahead` of its merged tree on a saturated build host and was refused, so the owner pushed it by hand. An urgent, Main-red or lander-fix ticket, and every ticket `north land break-glass` lands, now regenerates its derived files with the north installed on the lander and never asks a build host for a build (north#1631). The installed north may predate the fix's generator change, and a derived file it writes stale fails the checks after the landing like any red main.
+Urgent fixes use the installed north (2026-11-15): from 3:31 to 3:41 PM an accepted urgent fix waited 600 s on `north runtime build-ahead` of its merged tree on a saturated build host and was refused, so the owner pushed it by hand. An urgent, Main-red or lander-fix ticket now regenerates its derived files with the north installed on the lander and never asks a build host for a build (north#1631). The installed north may predate the fix's generator change, and a derived file it writes stale fails the checks after the landing like any red main.
 
 ## Land first, test after (2026-11-06)
 
@@ -1404,7 +1404,7 @@ Rejected: a separate pass that checks each lander fix alone off the lander befor
 against the probe rounds. Land-first already lands every queued lane in the next push, so a second pass would only
 add a check the lane passed before queueing.
 
-### Break-glass, when even a lander fix cannot wait (2026-11-08, north#930)
+### Break-glass, when even a lander fix cannot wait (2026-11-08, north#930; removed in north#1650)
 
 Tom asked on 2026-11-08 for a sanctioned path past the lander after land-first waited over an hour; the
 alternative in use was editing or bypassing a guard by hand, which leaves no record and skips the scans.
@@ -1416,6 +1416,8 @@ sheriff's revert still follow it. No guard changes to allow it.
 Replay: `cargo nextest run -p north-lander -E 'test(break_glass_lands)'` refuses the command without
 approval and pushes nothing, then lands the ticket once approval is recorded, with the secret scan run and the
 incident recorded.
+
+Removed in north#1650 (2026-12-06): it approved only through `north gate list`, whose gate verbs were removed, so it could never land a ticket, and its incident log was never written.
 
 ## After-landing run narrowed by the alone passes (2026-11-09, north#917)
 

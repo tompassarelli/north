@@ -19,5 +19,4 @@ Command { name: "urgent", usage: "north land urgent TICKET --reason TEXT [--repo
 Command { name: "clear-withdrawal", usage: "north land clear-withdrawal TICKET --reason TEXT [--repo DIR] [--noticed-by WHO]", run: scans::withdrawal::run },
 Command { name: "withdraw", usage: "north land withdraw TICKET --reason TEXT [--repo DIR] [--noticed-by WHO]", run: withdraw::run },
 Command { name: "freeze", usage: "north land freeze --cause TEXT | north land freeze --lift", run: freeze::run },
-Command { name: "break-glass", usage: "north land break-glass TICKET --reason TEXT --approval GATE [--repo DIR] [--app-token PROGRAM]", run: break_glass::run },
 ]
