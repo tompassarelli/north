@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 pub(super) use gh::writes_to_github;
 
-const REASON: &str = "No. This gh command names a native NorthThread item (life/accounts/travel/ops#N) or quotes its title, and native NorthThread items never reach GitHub. Record it with `threads note REF TEXT` instead, and rewrite the GitHub text without the ref or the quoted item title.";
+const REASON: &str = "No. This gh command names a native NorthThread item (life/accounts/travel/ops#N) or quotes its title, and native NorthThread items never reach GitHub. Rewrite the GitHub text without the ref or the quoted item title.";
 const BODY_FILE_LIMIT: usize = 1 << 20;
 
 static NATIVE_REF: LazyLock<Regex> =

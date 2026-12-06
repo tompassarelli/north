@@ -139,8 +139,6 @@ const PRE_AGENT: &[Guard] = &[
 
 
 
-const PRE_ASK: &[Guard] = &[Guard("north-hook", crate::guard::question_box::evaluate)];
-
 const NATIVE_SPAWN: &[Guard] = &[Guard("north-hook", crate::guard::coordinator_role::evaluate)];
 
 const POST_TOOL: &[Guard] = &[
@@ -161,10 +159,7 @@ const RECOMMEND_ACTS: &[Guard] = &[Guard("north-hook", crate::guard::recommend_a
 
 const SUBAGENT_STOP: &[Guard] = &[Guard("north-hook", crate::guard::subagent_teardown::evaluate)];
 
-const SESSION_START: &[Guard] = &[
-    Guard("north-hook", crate::guard::unlanded_work::evaluate),
-    Guard("north-hook", crate::guard::gate_digest::evaluate),
-];
+const SESSION_START: &[Guard] = &[Guard("north-hook", crate::guard::unlanded_work::evaluate)];
 
 const USER_PROMPT_SUBMIT: &[Guard] = &[Guard("", crate::guard::quiet_phrase::evaluate)];
 
@@ -177,7 +172,6 @@ const HOOKS: &[Hook] = &[
     Hook { name: "pre-edit", event: "PreToolUse", guards: PRE_EDIT, answers: Answer::Tool { event: "PreToolUse", tools: &["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch"] } },
     Hook { name: "pre-read", event: "PreToolUse", guards: PRE_READ, answers: Answer::Never },
     Hook { name: "pre-agent", event: "PreToolUse", guards: PRE_AGENT, answers: Answer::Tool { event: "PreToolUse", tools: &["Agent", "spawn_agent"] } },
-    Hook { name: "pre-ask", event: "PreToolUse", guards: PRE_ASK, answers: Answer::Tool { event: "PreToolUse", tools: &[crate::guard::question_box::QUESTION_TOOL] } },
     Hook { name: "", event: "PreToolUse", guards: NATIVE_SPAWN, answers: Answer::Suffix("spawn_agent") },
     Hook { name: "post-tool", event: "PostToolUse", guards: POST_TOOL, answers: Answer::Event("PostToolUse") },
     Hook { name: "permission-request", event: "PermissionRequest", guards: PERMISSION_REQUEST, answers: Answer::Event("PermissionRequest") },

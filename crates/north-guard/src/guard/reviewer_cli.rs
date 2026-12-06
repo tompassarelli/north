@@ -40,7 +40,7 @@ pub fn decide(input: &HookInput) -> Verdict {
     match refused_tool(command).as_deref() {
         None => Verdict::Allow,
         Some(tool @ ("opencode" | "pi")) => Verdict::Deny(format!(
-            "No. {tool} runs only through `north fleet launch --provider {tool}`, which fixes its model and confines it to one lane; started here it would send repo data to a model nobody routed it to."
+            "No. {tool} has no route here; started here it would send repo data to a model nobody routed it to."
         )),
         Some("agy" | "antigravity" | "gemini") => Verdict::Deny(
             "No. Gemini runs only through `north check oneshot --model gemini-4-carbon|gemini-4-hydrogen --effort E --system TEXT < INPUT`, one headless call with no tools, no files and no API key, for public code only; agy started here would hand a model tools and the repository.".into(),

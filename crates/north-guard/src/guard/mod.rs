@@ -62,8 +62,6 @@ pub mod issue_close;
 pub mod recommend_acts;
 pub mod unanswered;
 mod unanswered_tests;
-pub mod gate_digest;
-pub mod question_box;
 mod monitor_call_tests;
 mod argument_words;
 pub mod gh_screen;

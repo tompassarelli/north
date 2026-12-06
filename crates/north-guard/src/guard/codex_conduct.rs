@@ -42,7 +42,7 @@ macro_rules! pattern {
 }
 pub(crate) use pattern;
 
-pub(super) const PEER_LINE: &str = "A real doubt goes to your parent through north fleet ask.";
+pub(super) const PEER_LINE: &str = "A real doubt goes in your report.";
 const TOOLING_REPOS: [&str; 3] = ["nixos-config", "north", "fram"];
 const PROFILES: [&str; 3] = ["prototype", "tooling", "client"];
 
