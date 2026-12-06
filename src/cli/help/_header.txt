@@ -1,4 +1,4 @@
-North — fleet session console
+North — check and land changes from coding agents
 
 Usage: north [COMMAND]
 
