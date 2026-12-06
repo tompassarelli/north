@@ -71,7 +71,7 @@ impl Provider {
         if let Some((name, _)) = request.headers.iter().find(|(name, value)| has_control(name) || has_control(value)) {
             return Response::refusal(400, &format!("header {name:?} holds a control character"));
         }
-        let secret = match source.fields(self.file).and_then(|fields| fields.get(self.field).cloned().filter(|secret| !secret.is_empty()).ok_or_else(|| format!("{} holds no {}", self.file, self.field))) {
+        let secret = match self.secret(source) {
             Ok(secret) => secret,
             Err(why) => return Response::refusal(502, &why),
         };
@@ -79,6 +79,13 @@ impl Provider {
             Ok(response) => scrub(response, &source.secret_values(&secret)),
             Err(why) => Response::refusal(502, &why),
         }
+    }
+
+    fn secret(&self, source: &Source) -> Result<String, String> {
+        if self.file == GITHUB_USER_FILE {
+            return crate::owner::token(source);
+        }
+        source.fields(self.file).and_then(|fields| fields.get(self.field).cloned().filter(|secret| !secret.is_empty()).ok_or_else(|| format!("{} holds no {}", self.file, self.field)))
     }
 
     fn send(&self, secret: &str, request: &Request, path: &str, query: &str) -> Result<Response, String> {

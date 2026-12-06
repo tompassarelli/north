@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -52,14 +52,31 @@ struct Held {
     minted: Minted,
 }
 
+struct Ending {
+    signing: Arc<AtomicBool>,
+    active: Arc<AtomicUsize>,
+    born: Instant,
+    last: Arc<AtomicU64>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        self.last.store(since(self.born), Ordering::SeqCst);
+        self.signing.store(false, Ordering::SeqCst);
+        self.active.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub struct Broker {
     policy: Policy,
     minter: Minter,
     providers: Vec<Provider>,
     state: Mutex<State>,
     slots: Mutex<HashMap<u32, usize>>,
-    active: AtomicUsize,
-    last: Mutex<Instant>,
+    active: Arc<AtomicUsize>,
+    born: Instant,
+    last: Arc<AtomicU64>,
+    signing: Arc<AtomicBool>,
 }
 
 impl Broker {
@@ -68,12 +85,12 @@ impl Broker {
     }
 
     pub fn with(policy: Policy, minter: Minter, providers: Vec<Provider>) -> Self {
-        Self { policy, minter, providers, state: Mutex::default(), slots: Mutex::default(), active: AtomicUsize::new(0), last: Mutex::new(Instant::now()) }
+        Self { policy, minter, providers, state: Mutex::default(), slots: Mutex::default(), active: Arc::default(), born: Instant::now(), last: Arc::default(), signing: Arc::default() }
     }
 
     /// How long it has gone without a request, or None while one is in flight.
     pub fn idle(&self) -> Option<Duration> {
-        (self.active.load(Ordering::SeqCst) == 0).then(|| self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner).elapsed())
+        (self.active.load(Ordering::SeqCst) == 0).then(|| Duration::from_millis(since(self.born).saturating_sub(self.last.load(Ordering::SeqCst))))
     }
 
     pub fn serve(self: &Arc<Self>, listener: &UnixListener, surface: Surface) {
@@ -136,7 +153,7 @@ impl Broker {
             Err(error) => Response::refusal(400, &format!("unreadable request: {error}")),
         };
         let _ = write_response(stream, &answer);
-        *self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Instant::now();
+        self.last.store(since(self.born), Ordering::SeqCst);
         self.active.fetch_sub(1, Ordering::SeqCst);
     }
 
@@ -155,6 +172,7 @@ impl Broker {
             ("POST", "/github/inspect") => (self.inspect(peer, &body), "github inspect".to_owned()),
             ("POST", "/github/child") => self.github_child(peer, caller, &body, now),
             (_, target) if surface == Surface::Typed => (Response::refusal(404, "this socket answers token and inspect requests only"), format!("{:?}", route(target))),
+            ("POST", "/owner/login") => (self.owner_login(peer, caller), "owner login".to_owned()),
             (_, target) => self.proxy(caller, request, target),
         };
         let verdict = if answer.status / 100 == 2 { "granted".to_owned() } else { format!("refused: {}", error_of(&answer)) };
@@ -190,6 +208,37 @@ impl Broker {
             Ok(minted) => (Response::json(200, &grant_json(&minted, true)), what),
             Err((status, why)) => (Response::refusal(status, &why), what),
         }
+    }
+
+    fn owner_login(&self, peer: &Peer, caller: &Caller) -> Response {
+        if peer.no_new_privs {
+            return Response::refusal(403, &format!("the owner's sign-in opens only for a caller without NoNewPrivs; uid {} runs with it set", peer.uid));
+        }
+        if !caller.proxy.contains_key("github-user") {
+            return Response::refusal(403, "this caller has no github-user allowlist, so it may not open the owner's sign-in");
+        }
+        if self.signing.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return Response::refusal(409, "a sign-in is already open and its link went to the caller that opened it; wait for it to end, at most 15 minutes");
+        }
+        self.active.fetch_add(1, Ordering::SeqCst);
+        let ending = Ending { signing: Arc::clone(&self.signing), active: Arc::clone(&self.active), born: self.born, last: Arc::clone(&self.last) };
+        let (listener, login) = match crate::owner::open(&self.minter.source) {
+            Ok(opened) => opened,
+            Err(why) => return Response::refusal(502, &why),
+        };
+        let url = login.url();
+        let spawned = std::thread::Builder::new().spawn(move || {
+            let _ending = ending;
+            match login.serve(&listener) {
+                Ok(()) => eprintln!("north-broker: owner login stored the owner's sign-in"),
+                Err(why) => eprintln!("north-broker: owner login ended: {why}"),
+            }
+            drop(listener);
+        });
+        if spawned.is_err() {
+            return Response::refusal(503, "the broker has no thread to serve the sign-in with");
+        }
+        Response::json(200, &json!({ "url": url }))
     }
 
     fn github_child(&self, peer: &Peer, caller: &Caller, body: &Value, now: i64) -> (Response, String) {
@@ -268,6 +317,10 @@ impl Read for Deadline<'_> {
         self.stream.set_read_timeout(Some(remaining))?;
         (&*self.stream).read(buffer)
     }
+}
+
+fn since(born: Instant) -> u64 {
+    u64::try_from(born.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 fn grant_json(minted: &Minted, with_token: bool) -> Value {

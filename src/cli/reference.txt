@@ -188,6 +188,7 @@ Commands:
   evidence start RUN                            Start an evidence folder for one run
   broker serve [--user]                          Run the credential broker that holds the app credentials and cloud tokens
   broker github-token --app agent|lander [--repo NAME]... [--permission NAME:LEVEL]...  Print a scoped one-hour GitHub App installation token
+  broker owner-login                               Print a 127.0.0.1 link that signs the owner in to the broker for private repository creation
   broker inspect [--json]                          Print the repositories and permissions the broker granted the token on stdin
   gh-broker serve [--resident [--adopt]]|release|quota    Serve, release or read the GitHub call broker
   gh-session REAL_GH [ARGS...]                  Run gh through the GitHub broker (gh's own --help passes through)

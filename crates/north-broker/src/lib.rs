@@ -2,6 +2,7 @@ mod cli;
 mod credentials;
 mod curl;
 mod github;
+mod owner;
 mod policy;
 mod proxy;
 mod repository;

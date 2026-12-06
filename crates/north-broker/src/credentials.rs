@@ -16,9 +16,10 @@ pub const CLOUDFLARE_FILE: &str = "cloudflare.yaml";
 pub const GITHUB_USER_FILE: &str = "github-user.yaml";
 pub const INSTALLATION_TOKEN_FILE: &str = "github-installation-token";
 
+#[derive(Clone, Debug)]
 pub enum Source {
     Directory(PathBuf),
-    Sops(PathBuf),
+    Sops { secrets: PathBuf, state: PathBuf },
 }
 
 impl Source {
@@ -27,15 +28,24 @@ impl Source {
     }
 
     pub fn south() -> Self {
-        let var = |name| std::env::var_os(name).filter(|value: &std::ffi::OsString| !value.is_empty());
-        let secrets = var("SOUTH_SECRETS").map(PathBuf::from).unwrap_or_else(|| shared_config::checkout(&PathBuf::from(var("HOME").unwrap_or_default())).join("secrets"));
-        Self::Sops(secrets)
+        let var = |name| std::env::var_os(name).filter(|value: &std::ffi::OsString| !value.is_empty()).map(PathBuf::from);
+        let home = var("HOME").unwrap_or_default();
+        let secrets = var("SOUTH_SECRETS").unwrap_or_else(|| shared_config::checkout(&home).join("secrets"));
+        let state = var("XDG_STATE_HOME").unwrap_or_else(|| home.join(".local/state")).join("north/broker");
+        Self::Sops { secrets, state }
     }
 
     pub fn path(&self, name: &str) -> Option<PathBuf> {
         match self {
             Self::Directory(directory) => Some(directory.join(name)).filter(|path| path.is_file()),
-            Self::Sops(_) => None,
+            Self::Sops { .. } => None,
+        }
+    }
+
+    pub fn written(&self, name: &str) -> Option<PathBuf> {
+        match self {
+            Self::Sops { state, .. } if name == GITHUB_USER_FILE => Some(state.join(name)),
+            _ => None,
         }
     }
 
@@ -47,11 +57,27 @@ impl Source {
     }
 
     pub fn fields(&self, name: &str) -> Result<BTreeMap<String, String>, String> {
+        self.present(name)?.ok_or_else(|| match self {
+            Self::Directory(directory) => format!("credential {name} is not loaded from {}", directory.display()),
+            Self::Sops { secrets, .. } => format!("no secret {name} under {}", secrets.display()),
+        })
+    }
+
+    pub fn present(&self, name: &str) -> Result<Option<BTreeMap<String, String>>, String> {
         let text = match self {
-            Self::Directory(directory) => std::fs::read_to_string(directory.join(name)).map_err(|error| format!("credential {name} is not loaded: {error}"))?,
-            Self::Sops(secrets) => decrypt(secrets, name)?,
+            Self::Directory(directory) => match std::fs::read_to_string(directory.join(name)) {
+                Ok(text) => text,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(error) => return Err(format!("credential {name} is not loaded: {error}")),
+            },
+            Self::Sops { secrets, .. } => {
+                match decrypt(secrets, name, self.written(name))? {
+                    Some(text) => text,
+                    None => return Ok(None),
+                }
+            }
         };
-        parse(&text).ok_or_else(|| format!("credential {name} is not JSON or flat YAML"))
+        parse(&text).map(Some).ok_or_else(|| format!("credential {name} is not JSON or flat YAML"))
     }
 }
 
@@ -71,10 +97,47 @@ fn first_line(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr).lines().map(str::trim).find(|line| !line.is_empty()).map_or_else(|| "no message".to_owned(), |line| line.chars().take(160).collect())
 }
 
-fn decrypt(secrets: &std::path::Path, name: &str) -> Result<String, String> {
+pub fn owned(path: &std::path::Path, directory: bool) -> Result<bool, String> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+    };
+    let kind = if directory { meta.is_dir() } else { meta.is_file() };
+    if !kind || meta.uid() != rustix::process::getuid().as_raw() {
+        return Err(format!("{} is a symlink, not a plain {}, or not owned by the broker's uid", path.display(), if directory { "directory" } else { "file" }));
+    }
+    Ok(true)
+}
+
+fn state(secrets: &std::path::Path, name: &str, file: &std::path::Path) -> Result<Option<String>, String> {
+    let directory = file.parent().ok_or("the state file has no directory")?;
+    if !owned(directory, true)? || !owned(file, false)? {
+        return Ok(None);
+    }
+    declared_for_broker(secrets, &secrets.join(name))?;
+    sops(name, file).map(Some)
+}
+
+fn sops(name: &str, file: &std::path::Path) -> Result<String, String> {
+    let mut command = Command::new("sops");
+    command.args(["-d", "--output-type", "json"]).arg(file);
+    match process::try_run_command_within(command, None, DECRYPT_LIMIT) {
+        Ok(Some(output)) if output.status.success() => String::from_utf8(output.stdout).map_err(|_| format!("decrypted {name} is not text")),
+        Ok(Some(output)) => Err(format!("could not decrypt {}: sops {}: {}", file.display(), output.status, first_line(&output.stderr))),
+        Ok(None) => Err(format!("could not decrypt {}: sops did not finish within {} s", file.display(), DECRYPT_LIMIT.as_secs())),
+        Err(error) => Err(format!("could not decrypt {}: cannot run sops: {error}", file.display())),
+    }
+}
+
+fn decrypt(secrets: &std::path::Path, name: &str, written: Option<PathBuf>) -> Result<Option<String>, String> {
+    if let Some(text) = written.map_or(Ok(None), |file| state(secrets, name, &file))? {
+        return Ok(Some(text));
+    }
     let candidates: Vec<PathBuf> = [secrets.join("nexus").join(name), secrets.join(name)].into_iter().filter(|path| path.exists()).collect();
     if candidates.is_empty() {
-        return Err(format!("no secret {name} under {}", secrets.display()));
+        return Ok(None);
     }
     let mut last = format!("could not decrypt {name}");
     for file in candidates {
@@ -82,13 +145,9 @@ fn decrypt(secrets: &std::path::Path, name: &str) -> Result<String, String> {
             last = why;
             continue;
         }
-        let mut command = Command::new("sops");
-        command.args(["-d", "--output-type", "json"]).arg(&file);
-        match process::try_run_command_within(command, None, DECRYPT_LIMIT) {
-            Ok(Some(output)) if output.status.success() => return String::from_utf8(output.stdout).map_err(|_| format!("decrypted {name} is not text")),
-            Ok(Some(output)) => last = format!("could not decrypt {name}: sops {}: {}", output.status, first_line(&output.stderr)),
-            Ok(None) => last = format!("could not decrypt {name}: sops did not finish within {} s", DECRYPT_LIMIT.as_secs()),
-            Err(error) => last = format!("could not decrypt {name}: cannot run sops: {error}"),
+        match sops(name, &file) {
+            Ok(text) => return Ok(Some(text)),
+            Err(why) => last = why,
         }
     }
     Err(last)
@@ -141,7 +200,7 @@ mod tests {
         std::fs::create_dir_all(south.path().join("agents")).unwrap();
         std::fs::write(south.path().join("secrets/aws.yaml"), "x: y\n").unwrap();
         std::fs::write(south.path().join("agents/credentials.toml"), "[[credential]]\nsource = \"secrets/aws.yaml\"\nreach = \"operator\"\n").unwrap();
-        let error = Source::Sops(south.path().join("secrets")).fields("aws.yaml").unwrap_err();
+        let error = Source::Sops { secrets: south.path().join("secrets"), state: south.path().join("state") }.fields("aws.yaml").unwrap_err();
         assert!(error.contains("loads only broker secrets"), "{error}");
     }
 }

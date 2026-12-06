@@ -222,6 +222,9 @@ fn a_caller_outside_the_ceiling_or_the_policy_gets_no_token_and_costs_no_mint() 
     assert!(answer["error"].as_str().unwrap().contains("NoNewPrivs"), "{answer}");
     assert_eq!(ask_with_no_new_privs("agent").status, 200, "the agent App is unchanged by NoNewPrivs");
     assert_eq!(minted(), 2, "a lander request refused for NoNewPrivs still minted a token");
+    let login = Request { method: "POST".to_owned(), target: "/owner/login".to_owned(), headers: Vec::new(), body: Vec::new() };
+    let refused = broker.handle_on(Surface::Open, &Peer { uid: 1001, pid: 1, lane_only: false, no_new_privs: true, unit: "-".to_owned() }, &login, NOW);
+    assert!(String::from_utf8_lossy(&refused.body).contains("NoNewPrivs"), "the owner sign-in opened for a caller with NoNewPrivs set");
 }
 
 #[test]

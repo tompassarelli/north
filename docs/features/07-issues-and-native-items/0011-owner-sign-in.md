@@ -1,0 +1,1 @@
+- Owner sign-in: `north broker owner-login` prints a 127.0.0.1 link the user broker serves; opening it registers a private GitHub App from a manifest, installs and authorizes it with one click each, and the broker keeps the resulting user token itself for `POST /github-user/user/repos`, so creating a private repository under the owner account needs no copied token.

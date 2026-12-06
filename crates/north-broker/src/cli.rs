@@ -13,7 +13,7 @@ use crate::policy::Policy;
 use crate::server::{Broker, Surface};
 
 const PRINTED_VALIDITY: u64 = 2700;
-const USAGE: &str = "usage: north broker serve [--user | --socket PATH --policy FILE [--agent-socket PATH --agent-gid GID]] | north broker github-token --app agent|lander [--repo NAME]... [--permission NAME:LEVEL]... [--valid-for SECONDS] | north broker inspect [--json]
+const USAGE: &str = "usage: north broker serve [--user | --socket PATH --policy FILE [--agent-socket PATH --agent-gid GID]] | north broker github-token --app agent|lander [--repo NAME]... [--permission NAME:LEVEL]... [--valid-for SECONDS] | north broker inspect [--json] | north broker owner-login
 
 The credential broker (south#94): the one process that holds the GitHub App keys and the cloud API tokens.
 serve         run it. As a system service (the default) it listens on /run/north-broker/broker.sock, loads each secret
@@ -29,6 +29,10 @@ github-token  print an installation token for the app, limited to the repositori
               returns only a token with at least that long to live, minting a new one when the held one has less, so a token
               printed for another process to keep outlives a 30-minute refresh
 inspect       read a token on stdin and print the repositories and permissions the broker granted it
+owner-login   ask the user broker to open a 15-minute sign-in on 127.0.0.1:47661 and print its link for the owner to open; the
+              broker registers a private GitHub App that may only administer repositories, has the owner install and authorize it
+              with one click each, keeps the sign-in sops-encrypted in ${XDG_STATE_HOME}/north/broker/github-user.yaml and spends it
+              only on POST /github-user/user/repos with private true; no token or secret reaches the caller
 Every request is logged to stderr with the caller's uid, pid and systemd unit and what was granted; the user broker's stderr is broker.log beside its socket. Clients take the socket
 from NORTH_BROKER_SOCKET, else /run/north-broker/broker.sock, else, when that one is out of the caller's reach, /run/agent-brokers/broker.sock, else their own ${XDG_RUNTIME_DIR}/north-broker/broker.sock.
 A cloud call goes to the same socket as plain HTTP at /hcloud/..., /digitalocean/... or /cloudflare/... with any placeholder
@@ -47,6 +51,7 @@ pub fn run(arguments: &[String]) -> u8 {
         ["serve", rest @ ..] => serve(rest),
         ["github-token", rest @ ..] => finish(github_token(rest)),
         ["inspect", rest @ ..] => finish(inspect(rest)),
+        ["owner-login"] => finish(owner_login()),
         _ => {
             eprintln!("{USAGE}");
             2
@@ -81,6 +86,14 @@ fn github_token(arguments: &[&str]) -> Result<(), String> {
     }
     let app = app.ok_or("--app agent|lander is required")?;
     println!("{}", Client::discover().github_token(&app, &repositories, &permissions, valid_for)?.token);
+    Ok(())
+}
+
+fn owner_login() -> Result<(), String> {
+    let socket = std::env::var_os(broker_client::SOCKET_ENV).filter(|socket| !socket.is_empty()).map(PathBuf::from).or_else(broker_client::user_socket).ok_or("XDG_RUNTIME_DIR is unset")?;
+    let answer = Client::at(&socket).call("POST", "/owner/login", None)?;
+    let url = answer["url"].as_str().ok_or("the broker's answer holds no sign-in link")?;
+    println!("{url}");
     Ok(())
 }
 
@@ -164,7 +177,7 @@ fn start(user: bool, socket: Option<PathBuf>, policy: Option<PathBuf>, agent: Op
         let socket = socket.or_else(broker_client::user_socket).ok_or("XDG_RUNTIME_DIR is unset")?;
         let uid = rustix::process::getuid().as_raw();
         let source = Source::south();
-        if let Source::Sops(secrets) = &source {
+        if let Source::Sops { secrets, .. } = &source {
             use std::os::unix::fs::MetadataExt;
             let owner = std::fs::metadata(secrets).map(|meta| meta.uid()).map_err(|error| format!("cannot read {}: {error}", secrets.display()))?;
             if owner != uid {
