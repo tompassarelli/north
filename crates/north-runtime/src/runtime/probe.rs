@@ -248,7 +248,7 @@ fn facts_script() -> String {
          mark runtime; readlink \"$state/current\"\n\
          mark swapped; stat -c %Y \"$state/current\"\n\
          mark swaps; tail -n {SWAPS_KEPT} \"$state/runtime-swaps.jsonl\" 2>/dev/null || true\n\
-         mark units; now_us=$(( $(cut -d. -f1 \"$proc/uptime\" 2>/dev/null || echo 0) * 1000000 )); for unit in {}; do unit_state=$(systemctl --user is-active \"$unit\"); \
+         mark units; now_us=$(( $(cut -d. -f1 \"$proc/uptime\" 2>/dev/null || echo 0) * 1000000 )); for unit in {}; do unit_state=$(systemctl --user is-active \"$unit\"); [ \"$(systemctl --user show -p LoadState --value \"$unit\")\" != not-found ] || unit_state=; \
          if [ \"$unit_state\" = activating ]; then sub=$(systemctl --user show -p SubState --value \"$unit\"); result=$(systemctl --user show -p Result --value \"$unit\"); changed=$(systemctl --user show -p StateChangeTimestampMonotonic --value \"$unit\"); timeout=$(systemctl --user show -p TimeoutStartUSec --value \"$unit\"); [ -n \"$changed\" ] || changed=0; age_us=$(( now_us - changed )); [ \"$age_us\" -ge 0 ] || age_us=0; timeout=${{timeout// /_}}; unit_state=\"$unit_state $sub $result $age_us $timeout\"; fi; echo \"$unit_state\"; done\n\
          mark pressure; cat \"$proc/pressure/cpu\"\n\
          mark load; cat \"$proc/loadavg\"; nproc\n\
