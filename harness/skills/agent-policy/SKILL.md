@@ -23,20 +23,15 @@ the existing owner rather than a new rule, because duplicates conflict.
 
 Fix a repeated correction at the highest level that works: architecture, then
 types, lint, test and prose last, because each lower level is enforced less
-reliably. A lane that changes harness text (a skill, `CLAUDE.md` or an agent
-definition) to fix an agent behavior adds a case under `harness/cases/` and
-shows `north policy-replay case` failing on the base text and passing on the
-lane's, because text a replay never saw fail may change nothing; the
-[notes](references/notes.md#replay-proof) give the command, the proof file and
-the judged-case bar. Once an enforcer holds the rule, delete the prose, because
+reliably. Once an enforcer holds the rule, delete the prose, because
 it then only costs context; [enforcers.md](references/enforcers.md) lists the
 rules a hook or gate already holds, and gains a row with each new enforcer.
 
 A policy or routing change, including every lesson turned into policy, lands
 with its entry in
 `docs/rationale/experiments.toml`, because a rule nobody reviews stays forever
-whether or not it paid off; on its review date `north check experiments judge`
-keeps it, reverts it or brings it to Tom with the numbers.
+whether or not it paid off; on its review date its numbers decide whether it
+stays, is reverted or goes to Tom.
 
 ## SKILL.md and references
 

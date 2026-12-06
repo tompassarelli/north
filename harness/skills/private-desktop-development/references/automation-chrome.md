@@ -12,4 +12,3 @@ Read this for unattended web work: browsing, form filling, screenshots or moving
 - Close every tab you create when the task ends, because the browser service is shared with later work.
 - Keep the shared browser service running; `stop` ends its private desktop and keeps authentication in the dedicated profile.
 - Never touch Tom's ordinary Chrome profile, windows or focus, because he is using them.
-- For whole-desktop capture, typing or control, use the private run returned by `start` or `status` with the private desktop launcher, because input on Tom's normal desktop would reach his windows.

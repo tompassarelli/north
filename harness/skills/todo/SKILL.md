@@ -1,7 +1,7 @@
 ---
 name: todo
 description: >-
-  Restart-grade records for cross-turn work, waits, parked tasks, handoffs; recall past agent work, decisions or session IDs from transcripts via convo.
+  Restart-grade records for cross-turn work, waits, parked tasks, handoffs; recall past agent work or decisions from one known transcript.
 grounded: 2026-11-10
 written: 2026-11-10
 metadata:
@@ -37,24 +37,17 @@ For exact fields, read `references/notes.md` and read its record
 schema. Keep repository paths `repo:path` and runtime/worktree paths
 `~`-anchored.
 
-## Recall past work with convo
+## Recall past work from a transcript
 
-Find past agent work, decisions, commands or session IDs across Claude Code and
-Codex transcripts with the indexed `north convo` CLI; the `corpus-scan-guard` hook
-refuses recursive raw scans of transcript storage, which is too large to sweep.
+No transcript index exists, and the `corpus-scan-guard` hook refuses recursive
+scans of transcript storage, which is too large to sweep. Read one known
+transcript file instead.
 
-- Search with `north convo <words>` (all words in one message; `-x` for exact strings,
-  ids and error text) and narrow by role, tool, project, session, provider or
-  time; flags are in `north convo --help`.
-- Open a hit with `north convo show <id> -C 3` or `north convo session <id prefix>`, and read
-  a raw transcript only at the path and line `show` printed, so no read sweeps
-  the corpus.
-- Treat exit 2 as inconclusive, never as absence, because the index may be busy
-  or stale.
+- A Claude Code session is `$CLAUDE_CONFIG_DIR/projects/<project>/<session-id>.jsonl`
+  (`~/.claude/projects` when unset), with its subagents under
+  `<session-id>/subagents/agent-<id>.jsonl`; find it from a session ID with
+  `fd -d 2 -g '<id>*.jsonl' <projects dir>`.
+- Print its messages with `jq -r 'select(.type=="user" or .type=="assistant") | .message.content | if type=="string" then . else map(.text? // empty) | join("\n") end' FILE`.
 - Treat a hit as a recorded claim: check the speaker, the date and any later
   reversal, and verify consequential facts against current source, because
   transcripts record what was said, not what is true now.
-
-Read [convo judging and internals](references/convo.md) for exit codes, what is
-indexed, the corpus layout, maintenance (`index --full`, `compress`, `restore`)
-and skill-usage counts.

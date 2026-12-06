@@ -8,7 +8,7 @@ each has a cited entry in docs/references.md.
 
 ## When a source comes due
 
-The `followed-source` detector (`north ledger flow detect`) files one issue of its own per source and last reviewed commit when the source is due, holding one box: 30 days after its `last_reviewed` once its followed path has new non-merge commits, or at 10 of them, and `cadence = "monthly"` drops the 10-commit trigger. The box names the source and the `record` its entry in `south:agents/watch.toml` points to, which the cycle starts from; the issue stays open until step 7 moves `last_commit` and the cycle's landing ticks its box, and a later reading while it is open is commented there. The daily `north watch-review` timer launches only a session per held `[[recheck]]` entry whose date has come; that session runs the cycle below for the recheck.
+No detector or timer files due reviews now; read `south:agents/watch.toml` for them. A source is due 30 days after its `last_reviewed` once its followed path has new non-merge commits, or at 10 of them, and `cadence = "monthly"` drops the 10-commit trigger; a held `[[recheck]]` entry is due on its date. File one issue per due source and last reviewed commit, holding one box that names the source and the `record` its entry points to, which the cycle starts from; the issue stays open until step 7 moves `last_commit`, and a later reading while it is open is commented there.
 
 ## One cycle per source
 
@@ -26,17 +26,17 @@ The `followed-source` detector (`north ledger flow detect`) files one issue of i
    the newest record of the source under `docs/rationale/watch/` and its
    "Next review: start here" section when it has one. For pstack's
    formal-verification and statechart skills that record is
-   `docs/rationale/watch/2026-11-10-pstack-verification.md`: north answers them
-   with `north check machines`, so report whether that check is live and ask
-   only what the skills now do that it does not.
+   `docs/rationale/watch/2026-11-10-pstack-verification.md`; the north machine check
+   that answered them was removed (north#1650), so ask
+   what the skills now do that north lacks.
 4. Rank the source's mechanisms by expected effect on landing speed, quality
-   and usage per closed box. Give each a measured basis (git history, ledger,
+   and usage per closed box. Give each a measured basis (git history,
    a count over the current tree) or a reasoned one labeled as such. Keep every
    mechanism whose effect is appreciable on its stated basis, and record why
    each dropped one fell below that bar.
 5. Give each kept mechanism an experiment with a frozen input set, one metric
-   and a keep or revert rule fixed before it runs: a policy replay A/B, a
-   ledger comparison, or a landing-time comparison. Run the ones that cost
+   and a keep or revert rule fixed before it runs: a landing-time
+   comparison or a count over the current tree. Run the ones that cost
    under about 30 minutes of worker time within the cycle. Each kept mechanism
    becomes a north issue labelled `priority:next` or higher. Its Done when
    ends in the measured keep or revert verdict on main, recorded in the

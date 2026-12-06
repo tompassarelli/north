@@ -12,11 +12,11 @@ south `agents/catalog-config.json`; gate rows come from `crates/north-safe-push`
 | --- | --- | --- |
 | No new Python files or Python line growth; shell glue stays at most 80 code lines; write Rust by default | `language-guard` | Claude, Codex |
 | No placeholder model identities in Todo attempts or calibration records | `model_identity` in `north-hook` | Claude, Codex |
-| No broad transcript archive scans; use `north convo` or a bounded transcript target | `corpus-scan-guard` through `north-hook` | Claude, Codex |
+| No broad transcript archive scans; read one known transcript file | `corpus-scan-guard` through `north-hook` | Claude, Codex |
 | System configuration operations go through Firn's source-owned policy | `firn-system-policy` | Claude, Codex |
 | No unnamed stash pushes and no stash pop, because every worktree shares the stash | `north-hook` | Claude, Codex |
 | Native evidence uses the batch planner; solo exceptions record their reason in the run ledger, and quiet leases belong to timing batches | `north-hook` | Claude, Codex |
-| No gh write that names a native threads item or quotes its text | `native-item-guard` through `north-hook` | Claude, Codex |
+| No gh write that names a native item (life, accounts, travel, ops) or quotes its text | `native-item-guard` through `north-hook` | Claude, Codex |
 | No gh issue, PR or API text that matches the public deny-list, unless the repository is private | `north-hook` (public-text) | Claude, Codex |
 | No bulk Git staging or automatic commit staging; enumerate paths | `north-hook` | Claude, Codex |
 | Keep secrets out of output: `sops decrypt` or `sops -d` output never reaches the terminal; extract one value into a pipe or send the output to a file | `north-hook` (sops-decrypt) | Claude, Codex |
@@ -39,9 +39,6 @@ south `agents/catalog-config.json`; gate rows come from `crates/north-safe-push`
 | No hand edits of generated CLAUDE.md, synced Codex files or .nix generated from .gal; edit the source | `generated_policy` in `north-hook` | Claude, Codex |
 | New structural debt in a repo with structure.toml is reported after the edit (advisory) | `north-hook` (code-health-edit) | Claude, Codex |
 | Unlanded lanes older than 24 h are surfaced at session start (advisory) | `north-hook` (unlanded-work) | Claude |
-| The coordinator never opens a blocking question box: AskUserQuestion from a coordinator-role session is denied with the gate-open path | `north-hook` (question-box) | Claude |
-| Tom's window starts with his decision queue (open for-Tom gates and defaults applied since the last look) when it is non-empty (advisory) | `north-hook` (gate-digest, `north gate digest`) | Claude |
-| A gate without a default and deadline is refused unless it names the ask-once category of its recommended option (`--ask-once`) | `north gate open` (`GateRequest::validate`) | Claude, Codex |
 | Tom's last prompt asked a question, so the final reply's first line answers it: a yes or no, a number to a question that asks for one, or a name or fact from the question's words; absent that, the Stop hook refuses the reply, at most twice per turn | `north-hook` (unanswered-guard) | Claude |
 | A decision, audit, review or research file written under the handoffs directory draws an advisory before the write: durable records go in the owning repository (advisory) | `handoff_record` through `north-hook` | Claude, Codex |
 
