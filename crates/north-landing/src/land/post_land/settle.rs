@@ -91,7 +91,13 @@ fn ran_every_test(run: &Run, landed: &Landed) -> bool {
 pub(super) fn rerun_red(landed: &Landed, run: &Run, host: impl FnOnce() -> Option<String>, rerun: impl FnOnce(&str, &str) -> String) {
     let Some((_, Some(Main::Opened | Main::Red))) = episode_state(run, landed) else { return };
     let Some(episode) = Episode::read(&episode_marker(run, landed)) else { return };
-    if episode.ended_by(&fs::read_to_string(&run.log).unwrap_or_default(), ran_every_test(run, landed), &landed.repo, &landed.head) {
+    let log = fs::read_to_string(&run.log).unwrap_or_default();
+    if episode.ended_by(&log, ran_every_test(run, landed), &landed.repo, &landed.head) {
+        return;
+    }
+    let steps = episode.unrun_steps(&log);
+    if !steps.is_empty() {
+        rerun_steps(landed, run, &episode.head, &steps);
         return;
     }
     let Some(host) = host() else {
@@ -104,6 +110,20 @@ pub(super) fn rerun_red(landed: &Landed, run: &Run, host: impl FnOnce() -> Optio
     let log = rerun(&host, &command);
     if let Err(error) = OpenOptions::new().append(true).open(&run.log).and_then(|mut file| file.write_all(log.as_bytes())) {
         eprintln!("north land: could not add the rerun of main's red tests to {}: {error}", run.log.display());
+    }
+}
+
+fn rerun_steps(landed: &Landed, run: &Run, red: &str, steps: &[String]) {
+    println!("north land: main has been red since {red}, so the after-landing run of {} reruns {}", landed.head, steps.join(", "));
+    let mut rerun = run.named(format!("post-land-{}-red-steps", super::short(&landed.head)), false);
+    rerun.runner.extend(steps.iter().flat_map(|step| ["--command".to_owned(), step.clone()]));
+    let verdict = check(landed, &landed.head, &rerun).verdict;
+    if verdict != Verdict::Green {
+        println!("north land: the rerun of main's red steps at {} ended {verdict:?}, so main stays red; log: {}", landed.head, rerun.log.display());
+        return;
+    }
+    if let Err(error) = fs::read(&rerun.log).and_then(|log| OpenOptions::new().append(true).open(&run.log).and_then(|mut file| file.write_all(&log))) {
+        eprintln!("north land: could not add the rerun of main's red steps to {}: {error}", run.log.display());
     }
 }
 

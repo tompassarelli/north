@@ -346,6 +346,41 @@ fn a_rerun_command_is_composed_for_the_host_that_runs_it() {
 }
 
 #[test]
+fn a_step_only_red_episode_reruns_the_steps_a_green_run_skipped_and_ends_only_when_they_pass() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repo = scratch.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let head = committed_repo(&repo);
+    let step = "bash .github/scripts/land-checks.sh flake";
+    let marker = scratch.path().join("post-land-red-owner_repo");
+    crate::land::red_episode::Episode { head: "red".to_owned(), scope: Default::default(), failing: std::collections::BTreeSet::from([Failure::Step(step.to_owned())]), reds: Default::default(), scoped: Default::default() }.write(&marker).unwrap();
+    let mut landed = landed(&[&head]);
+    landed.repo = repo;
+    let sent = std::cell::RefCell::new(Vec::new());
+    let alarm = |_: &str, message: &str| {
+        sent.borrow_mut().push(message.to_owned());
+        true
+    };
+    let green = |status: u8| {
+        let mut green = run();
+        green.runner = vec!["sh".to_owned(), "-c".to_owned(), format!("[ \"$1\" = --command ] || exit 0; echo \"safe-push: land check: $2 (60 s; started now)\"; exit {status}"), "after".to_owned()];
+        green.worktree = scratch.path().join("post-land");
+        green.log = scratch.path().join("post-land.log");
+        green.outcome = scratch.path().join("post-land.outcome");
+        green.ledger = scratch.path().join("post-land.tsv");
+        green.store = scratch.path().join("ledger.db");
+        std::fs::write(&green.log, "safe-push: land check: nix run formatter (60 s; started now)\n").unwrap();
+        green
+    };
+    let settled = |run: &Run| super::settle::settle_from(&landed, run, north_base::platform::wait::after(Duration::ZERO), Verdict::Green.into(), alarm, || None, |_, _| String::new());
+    assert_eq!(settled(&green(1)), Verdict::Green);
+    assert!(marker.exists(), "a step that failed again on its rerun ended the episode");
+    assert_eq!(settled(&green(0)), Verdict::Green);
+    assert!(std::fs::read_to_string(scratch.path().join("post-land.log")).unwrap().contains(&format!(": {step} (")), "the green run did not rerun the red step");
+    assert!(!marker.exists(), "a step-only episode outlived a green rerun of its steps: {:?}", sent.borrow());
+}
+
+#[test]
 fn a_failure_outside_the_base_selection_probes_the_base_before_blaming() {
     let sandbox = "worker_sandbox::a_command_confined_to_its_lane_reads_its_lane_and_not_another_project_the_sops_keys_or_agent_state";
     let failing = std::collections::BTreeSet::from([Failure::Cargo(sandbox.to_owned()), Failure::Step("cargo nextest run".to_owned())]);

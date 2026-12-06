@@ -108,6 +108,13 @@ impl Episode {
         red_check::rerun_on(host, &self.named().into_iter().cloned().collect())
     }
 
+    pub fn unrun_steps(&self, green_log: &str) -> Vec<String> {
+        if !self.named().is_empty() {
+            return Vec::new();
+        }
+        self.failing.iter().filter_map(|failure| match failure { Failure::Step(command) if !ran(green_log, command) => Some(command.clone()), _ => None }).collect()
+    }
+
     pub fn named(&self) -> Vec<&Failure> {
         self.failing.iter().filter(|failure| matches!(failure, Failure::Cargo(_) | Failure::Harness(_))).collect()
     }
@@ -123,7 +130,7 @@ impl Episode {
 
     /// Whether the green run of `green_log` covers each failure of an episode that names no test: a step it reran over the crates of the run that failed it, a step `.safe-push` dropped, or any other failure whose crates it checked.
     fn steps_covered(&self, green_log: &str, removed: &BTreeSet<String>) -> bool {
-        let ran = |command: &str| green_log.lines().map(red_check::log_text).any(|line| line.starts_with(CHECK) && line.contains(&format!(": {command} (")));
+        let ran = |command: &str| ran(green_log, command);
         let green = scope(green_log);
         let covered = |failure: &Failure| match failure {
             Failure::Step(command) if removed.contains(command) => true,
@@ -136,6 +143,10 @@ impl Episode {
     fn scope_of(&self, failure: &Failure) -> &BTreeSet<String> {
         self.scoped.get(failure).unwrap_or(&self.scope)
     }
+}
+
+fn ran(green_log: &str, command: &str) -> bool {
+    green_log.lines().map(red_check::log_text).any(|line| line.starts_with(CHECK) && line.contains(&format!(": {command} (")))
 }
 
 fn scope(log: &str) -> BTreeSet<String> {
