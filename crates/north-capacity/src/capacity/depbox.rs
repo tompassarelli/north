@@ -1,4 +1,4 @@
-//! `north depbox fetch|run -- COMMAND...`: runs the code a dependency brings (build scripts, proc macros, test binaries, install scripts) in a bubblewrap namespace with an empty home, runtime directory and secrets directory, where the checkout and the package caches are the only writable paths (cargo's extracted crate sources only in `fetch`) and the toolchain directories of home are read-only; `run` has no network, `fetch` shares it for installs and fetches. A call already inside a sandbox of the same mode runs its command directly, so a shim or land check nested in depbox enters no second sandbox.
+//! `north depbox fetch|run|serve -- COMMAND...`: runs the code a dependency brings (build scripts, proc macros, test binaries, install scripts) in a bubblewrap namespace with an empty home, runtime directory and secrets directory, where the checkout and the package caches are the only writable paths (cargo's extracted crate sources only in `fetch`) and the toolchain directories of home are read-only; `run` has no network, `fetch` shares it for installs and fetches. A call already inside a sandbox of the same mode, or a `serve` inside `fetch`, runs its command directly, so a shim or land check nested in depbox enters no second sandbox.
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
 use std::os::fd::{AsRawFd, OwnedFd};
@@ -18,13 +18,14 @@ use super::dev_shell;
 use super::effects::Host;
 use super::gate::{self, LEASED};
 
-const USAGE: &str = "usage: north depbox fetch|run|check -- <command> [args...]\n  fetch  network shared, for installs and fetches\n  run    no network, for builds and tests\n  check  a land check's command, whose programs keep in depbox the variables it sets and its own scratch directory";
+const USAGE: &str = "usage: north depbox fetch|run|serve|check -- <command> [args...]\n  fetch  network shared, for installs and fetches\n  run    no network, for builds and tests\n  serve  fetch's sandbox in a scope under app.slice, for a server Tom plays against\n  check  a land check's command, whose programs keep in depbox the variables it sets and its own scratch directory";
 pub const MARK: &str = "DEPBOX";
 const ADMITTED: &str = "DEPBOX_ADMITTED";
 const ROOTED: &str = "DEPBOX_ROOTED";
 const WORKER_SANDBOXED: &str = "NORTH_WORKER_SANDBOXED";
 const FETCHED: &str = ".local/state/depbox/cargo-fetched";
 const UNSHARE: &str = "/run/current-system/sw/bin/unshare";
+const SYSTEMD_RUN: &str = "/run/current-system/sw/bin/systemd-run";
 const NORTH_HAND_OFF: &str = "/.north-hand-off";
 const WORKER_SANDBOX: &str = "--worker-sandbox";
 const HAND_OFF: &str = "--hand-off";
@@ -47,7 +48,7 @@ pub fn run(arguments: &[String], host: &Host) -> u8 {
     if let Some(inside) = std::env::var(MARK).ok().filter(|value| !value.is_empty()) {
         let (mode, top) = inside.split_once(':').unwrap_or((&inside, ""));
         if let [word, marker, command @ ..] = arguments
-            && word == mode
+            && (word == mode || (word == "serve" && mode == "fetch"))
             && marker == "--"
             && let Some((program, rest)) = command.split_first()
         {
@@ -59,6 +60,13 @@ pub fn run(arguments: &[String], host: &Host) -> u8 {
     let north = std::env::current_exe().unwrap_or_else(|_| north_base::platform::north_binary::north_binary());
     if std::env::var_os(WORKER_SANDBOXED).is_some_and(|value| !value.is_empty()) {
         return exec(Command::new(&north).args(["--worker-sandbox", "--outside", "--"]).arg(&north).arg("depbox").args(arguments), "north --worker-sandbox --outside");
+    }
+    if let [word, marker, command @ ..] = arguments
+        && word == "serve"
+        && marker == "--"
+        && !command.is_empty()
+    {
+        return serve(&north, command);
     }
     if std::env::var_os(ADMITTED).is_none() {
         let seeded = Command::new(&north).args(["lane", "seed"]).env_remove("CARGO_TARGET_DIR").status();
@@ -94,6 +102,25 @@ pub fn run(arguments: &[String], host: &Host) -> u8 {
             code
         }
     }
+}
+
+/// Runs `command` in the `fetch` sandbox inside a scope of its own under app.slice, for a server Tom plays against: outside the agent slice's weight and quota, its CPU pressure is the seat pressure that holds batch work, and play mode, which stops and freezes only leases and agent units, leaves it running (north#1664). Started admitted, so the lease gate never moves it into a lease scope; `systemd-run` by its system path with the real runtime directory and no bus address of the caller's. The scope moves no process out of the broker child's process group, which the broker kills when its client hangs up, and `unshare --kill-child` takes the sandbox with it, so the server ends with the call that started it.
+fn serve(north: &Path, command: &[String]) -> u8 {
+    let seeded = Command::new(north).args(["lane", "seed"]).env_remove("CARGO_TARGET_DIR").status();
+    if let Some(code) = failed(seeded) {
+        return code;
+    }
+    let unit = format!("--unit=north-serve-{}", std::process::id());
+    let mut scoped = Command::new(SYSTEMD_RUN);
+    scoped
+        .env_remove("DBUS_SESSION_BUS_ADDRESS")
+        .env("XDG_RUNTIME_DIR", format!("/run/user/{}", rustix::process::getuid().as_raw()))
+        .env(ADMITTED, "1")
+        .args(["--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=app.slice", &unit, "--"])
+        .arg(north)
+        .args(["depbox", "fetch", "--"])
+        .args(command);
+    exec(&mut scoped, SYSTEMD_RUN)
 }
 
 /// Makes the dev shell root `command` would enter in the sandbox, here where the roots directory can be written, because the sandbox binds it read-only; the exit code when that fails, so the command never starts without its shell.

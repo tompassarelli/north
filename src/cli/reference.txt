@@ -230,7 +230,7 @@ Commands:
   land reuse observe -- COMMAND...              Run a buck2 test line and print one north-reuse unit per test binary, with the action key when Buck2 answered it from its cache
   land follow                                   Run after each landing: ingest the fact graph from every source on this host
   land static-gates [--repo DIR]                Judge the lane's committed changes against every refusal that reads only the diff (generated registry, language, build-cache, dependency, stub-exec, commit trailers, test admission, code health, policy sweep, dependency age and advisory, guard suite, revert guard), the same function the hand-in runs before its checks take a build-host slot, and print the first refusal with its seconds
-  depbox fetch|run -- COMMAND [ARGS...]         Run a command in the dependency sandbox: home masked except the checkout, no sudo, and under run no network; fetch may reach the network
+  depbox fetch|run|serve -- COMMAND [ARGS...]   Run a command in the dependency sandbox: home masked except the checkout, no sudo, and under run no network; fetch may reach the network; serve is fetch in a scope under app.slice, for a server Tom plays against
   graph retain [--db PATH]                       Delete graph history no reader needs: occurrences, withdrawals and terms older than the retention horizon, then vacuum
   runtime settle                                Run the core-loop probes on the promoted runtime here, then ship it to the other hosts only when every probe passed
   runtime status                                Print the pinned runtime SHA, when it was promoted, and the promotions and fast paths of the last 24 hours

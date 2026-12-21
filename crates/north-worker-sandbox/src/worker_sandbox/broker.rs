@@ -73,7 +73,7 @@ pub(super) fn reaches_ledger(arguments: &[String]) -> bool {
 pub(super) fn permitted(arguments: &[String]) -> bool {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match words.as_slice() {
-        ["depbox", "fetch" | "run", "--", program, ..] | [FLAG, "--built" | "--lane", "--", program, ..] => !program.is_empty(),
+        ["depbox", "fetch" | "run" | "serve", "--", program, ..] | [FLAG, "--built" | "--lane", "--", program, ..] => !program.is_empty(),
         ["lane", "unlock" | "stray" | "remove" | "gc" | "sync", ..] | ["home", "move", ..] | ["land", "withdraw", _, ..] | ["task", "landed", _, _] => true,
         ["capacity", "host", "run", rest @ ..] => capability::payload(rest).is_some(),
         ["capacity", "host", "status" | "backlog"] => true,

@@ -18,6 +18,7 @@ Rules for Warcraft clients, private desktops, native evidence runs, GPU work and
 - Never mark idle pair pools, clones or private desktops quiet, because they are live most of the day while nothing is measured.
 - Pass `--beside-native NATIVE-OWNER` only for that evidence run's own build steps.
 - Declare `--latency` on a native `session` or `run` whose clients serve or measure frame-timed play (Tom's playtest or signed-in match, a run measuring rollback), because only those sessions' own scopes count as CPU pressure that holds heavy and exclusive work; capture, accept, pool and desktop clients tolerate contention, so their pressure never holds batch (north#460).
+- Start a server Tom plays against from his own browser (a game's playtest server) with `north depbox serve -- COMMAND`, not a native session or `systemd-run --slice`, because the bun shim puts those back in the agent slice and a native session hides its port in the worker's network and is stopped by play mode; serve keeps depbox's sandbox under app.slice's weight (north#1664).
 
 ## GPU
 
