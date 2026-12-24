@@ -14,7 +14,15 @@ const KEYWORDS: &[&str] = &["do", "then", "else", "{", "(", "!"];
 
 static TASK_OUTPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/tmp/claude-[^\s'\x22;|&)]*/tasks/[^\s'\x22;|&)]*\.output").unwrap());
 static LOOP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])(?:until|while|for)\s").unwrap());
-static SLEEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])sleep\s").unwrap());
+static SLEEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])(?:sleep\s|read\s(?:[^;&|]*\s)?-[a-zA-Z]*t)").unwrap());
+static ENDLESS_TAIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])tail\s[^;&|]*/dev/(?:zero|u?random|full)\b").unwrap());
+
+pub(super) fn tails_endless_device(command: &str) -> bool {
+    ENDLESS_TAIL.is_match(&shell::strip_heredocs(command))
+}
+
+const ENDLESS_TAIL_REFUSAL: &str = "No. `tail` on /dev/zero, /dev/random, /dev/urandom or /dev/full never reaches end of file and buffers what it reads without bound; four such tails exhausted memory and took down a whole session on 2026-12-25. \
+     To wait, use run_in_background, Monitor, or `sleep` bounded at 60 s.";
 
 pub(super) fn polls_task_output(command: &str) -> bool {
     let text = shell::strip_heredocs(command);
@@ -25,6 +33,9 @@ const TASK_OUTPUT_REFUSAL: &str = "No. This call waits in a sleep or poll loop o
      End your turn and let its completion notification arrive; to watch a log meanwhile, use Monitor with an until-loop.";
 
 pub fn verdict(input: &HookInput) -> Verdict {
+    if input.command().is_some_and(tails_endless_device) {
+        return Verdict::Deny(ENDLESS_TAIL_REFUSAL.to_owned());
+    }
     if input.runs_in_background() {
         return Verdict::Allow;
     }

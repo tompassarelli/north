@@ -1,27 +1,13 @@
-use std::sync::LazyLock;
-
-use regex::Regex;
-
 use crate::hook_input::{HookInput, Verdict};
-use north_base::shell;
-
-static TASK_OUTPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"/tmp/claude-[^\s'\x22;|&)]*/tasks/[^\s'\x22;|&)]*\.output").unwrap());
-static LOOP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])(?:until|while|for)\s").unwrap());
-static SLEEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s;&|('\x22])sleep\s").unwrap());
 
 pub fn verdict(input: &HookInput) -> Verdict {
     if input.runs_in_background() {
         return Verdict::Allow;
     }
     match input.command() {
-        Some(command) if polls_task_output(command) => Verdict::Deny(refusal()),
+        Some(command) if super::poll_loop::polls_task_output(command) => Verdict::Deny(refusal()),
         _ => Verdict::Allow,
     }
-}
-
-pub(super) fn polls_task_output(command: &str) -> bool {
-    let text = shell::strip_heredocs(command);
-    TASK_OUTPUT.is_match(&text) && LOOP.is_match(&text) && SLEEP.is_match(&text)
 }
 
 fn refusal() -> String {
