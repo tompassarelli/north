@@ -133,6 +133,11 @@ pub fn runners(cfg: &DocumentMut, host: &str) -> u64 {
     cfg.get("hosts").and_then(|hosts| hosts.get(host)?.get("runners")?.as_integer()).and_then(|count| u64::try_from(count).ok()).unwrap_or(0)
 }
 
+/// The gpu leases `[hosts.HOST] gpu_slots` lets the host run at once, from its own measurement; None leaves the default.
+pub fn gpu_slots(cfg: &DocumentMut, host: &str) -> Option<u32> {
+    cfg.get("hosts")?.get(host)?.get("gpu_slots")?.as_integer()?.try_into().ok()
+}
+
 fn switch(cfg: &DocumentMut, host: &str, key: &str) -> bool {
     cfg.get("hosts").and_then(|hosts| hosts.get(host)?.get(key)?.as_bool()).unwrap_or(true)
 }
