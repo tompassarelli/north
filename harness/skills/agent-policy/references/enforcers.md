@@ -10,7 +10,7 @@ south `agents/catalog-config.json`; gate rows come from `crates/north-safe-push`
 
 | Rule | Enforcer | Providers |
 | --- | --- | --- |
-| No new Python files or Python line growth; shell glue stays at most 80 code lines; write Rust by default | `language-guard` | Claude, Codex |
+| No new Python files or Python line growth, except a new Python file under a `gap: "library"` Python entry in the committed (HEAD) allowlist; shell glue stays at most 80 code lines; write Rust by default | `language-guard` | Claude, Codex |
 | No placeholder model identities in Todo attempts or calibration records | `model_identity` in `north-hook` | Claude, Codex |
 | No broad transcript archive scans; read one known transcript file | `corpus-scan-guard` through `north-hook` | Claude, Codex |
 | System configuration operations go through Firn's source-owned policy | `firn-system-policy` | Claude, Codex |

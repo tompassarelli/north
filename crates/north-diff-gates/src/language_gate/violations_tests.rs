@@ -1,4 +1,5 @@
 use super::violations::violations;
+use super::guard::guard_decision;
 use std::path::Path;
 use std::process::Command;
 
@@ -59,4 +60,22 @@ fn new_python_file_passes_only_under_a_library_entry_already_in_the_base_allowli
     );
     let refused = violations(repo, &base, &same_change).unwrap();
     assert!(refused.len() == 1 && refused[0].starts_with("late/rock.py: R1"), "{refused:?}");
+}
+
+#[test]
+fn editor_guard_admits_a_new_python_file_only_under_a_committed_library_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().canonicalize().unwrap();
+    let repo = home.join("code/game");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    commit(&repo, &[(".language-allowlist.json", &library_list(&["tools/*.py"]))]);
+    std::fs::write(repo.join(".language-allowlist.json"), library_list(&["tools/*.py", "late/*.py"])).unwrap();
+    let denied = |path: &str| {
+        let input = serde_json::json!({"tool_name":"Write","tool_input":{"file_path":repo.join(path),"content":"import bpy\n"}});
+        guard_decision(input.to_string().as_bytes(), &home, &repo, false).unwrap().is_some()
+    };
+    assert!(!denied("tools/rock.py"));
+    assert!(denied("src/rock.py"));
+    assert!(denied("late/rock.py"));
 }

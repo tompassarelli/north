@@ -1,4 +1,5 @@
 use super::allowlist::{Allowlist, Class, classify};
+use super::violations::revision_allowlist;
 use super::{ALLOWLIST, ALTERNATIVE, INPUT_LIMIT, Result};
 use north_base::shell::{ShellToken, operator_tokens, strip_heredocs};
 use serde_json::{Value, json};
@@ -337,9 +338,15 @@ pub(super) fn guard_decision(input: &[u8], home: &Path, cwd: &Path, disabled: bo
         let relative = repo
             .and_then(|repo| path.strip_prefix(repo).ok())
             .unwrap_or(&path);
+        let relative = relative.to_string_lossy();
+        let library = class == Class::Python
+            && repo.is_some_and(|repo| {
+                revision_allowlist(repo, "HEAD").is_ok_and(|head| list.library_admits(&head, &relative))
+            });
         if class == Class::Shell
             || (class == Class::Script && !list.ratchet.contains(&Class::Script))
-            || (class != Class::Python && list.allows(&relative.to_string_lossy(), class))
+            || (class != Class::Python && list.allows(&relative, class))
+            || library
         {
             continue;
         }
