@@ -174,7 +174,7 @@ pub fn high_confidence_runs() -> usize {
     default_number("capacity_high_confidence_runs") as usize
 }
 
-/// What a declared class is charged once enough of its own runs measured it.
+/// What a declared class is charged once enough of its own runs measured it: a class whose scope CPUQuota is its declared CPUs is never charged more than that quota.
 pub fn charged_resources(kind: &str, cores: f64, run_cores: &[f64], run_memory_mib: &[f64]) -> Option<Resources> {
     let declared = resource_class(kind, cores)?;
     let measured = |runs: &[f64]| runs.iter().copied().filter(|value| value.is_finite() && *value > 0.0).collect::<Vec<f64>>();
@@ -184,10 +184,9 @@ pub fn charged_resources(kind: &str, cores: f64, run_cores: &[f64], run_memory_m
     }
     let memory_mib = p90(&run_memory_mib) * memory_margin();
     match kind {
-        "moderate" | "heavy" | "native" | "gpu" => {
-            let cpus = p90(&run_cores).min(declared.cpus * 1.5).max(1.0);
-            Some(Resources { cpus: if kind == "heavy" { cpus.max(declared.cpus) } else { cpus }, memory_mib })
-        }
+        "native" => Some(Resources { cpus: p90(&run_cores).min(declared.cpus * 1.5).max(1.0), memory_mib }),
+        "heavy" => Some(Resources { cpus: declared.cpus, memory_mib }),
+        "moderate" | "gpu" => Some(Resources { cpus: p90(&run_cores).min(declared.cpus).max(1.0), memory_mib }),
         "tom" | "critical" => Some(Resources { cpus: declared.cpus, memory_mib: memory_mib.min(declared.memory_mib) }),
         _ => Some(declared),
     }

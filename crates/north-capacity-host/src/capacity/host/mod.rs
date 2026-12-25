@@ -19,6 +19,8 @@ mod offer_lifecycle;
 mod offering;
 mod terminations;
 #[cfg(test)]
+mod charge_tests;
+#[cfg(test)]
 mod handover_tests;
 #[cfg(test)]
 mod offering_tests;
