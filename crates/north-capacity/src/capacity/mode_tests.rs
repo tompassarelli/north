@@ -7,7 +7,7 @@ use std::path::Path;
 use super::agent_load::{Host, Lease, Observed, plan};
 use super::game_reserve_tests::settings;
 use super::mode::{self, Limits, Mode};
-use super::mode_tick::{self, Power};
+use super::mode_tick::{self, Power, Seat};
 
 const BUILD_HOST_QUOTA: &str = "systemctl --user set-property --runtime agent.slice CPUQuota=2200%";
 const PLAY_QUOTA: &str = "systemctl --user set-property --runtime agent.slice CPUQuota=1200%";
@@ -21,7 +21,7 @@ fn tick(root: &Path, idle: Option<bool>, now: u64) -> Vec<String> {
 }
 
 fn tick_with(root: &Path, idle: Option<bool>, battery: Option<u8>, now: u64) -> Vec<String> {
-    mode_tick::tick_in(&host(root), idle, Power { battery, cpu_celsius: None }, settings(root), &root.join("mode"), now);
+    mode_tick::tick_in(&host(root), Seat { idle, game_in_front: false }, Power { battery, cpu_celsius: None }, settings(root), &root.join("mode"), now);
     fs::read_to_string(root.join("calls.log")).unwrap_or_default().lines().map(str::to_owned).collect()
 }
 
@@ -55,9 +55,43 @@ fn heavy(id: &str, owner: &str) -> Lease {
 fn on_battery_the_landers_own_checks_keep_running_while_other_heavy_work_freezes_north_1650() {
     let leases = [heavy("a", "land-check"), heavy("b", "gate:worker"), heavy("c", "land-offload")];
     let frozen = BTreeSet::from([leases[2].unit()]);
-    let observed = Observed { gaming: false, pause_heavy: true, processes: &[], leases: &leases, frozen: &frozen };
+    let observed = Observed { gaming: false, pause_heavy: true, pause_all: false, processes: &[], leases: &leases, frozen: &frozen };
     let planned = plan(&observed, |_| true, |_| true);
     assert_eq!(planned.freeze, BTreeSet::from([leases[1].unit()]), "on 2026-11-18 battery shedding froze the lander's after-landing checks, so three runs passed their deadline");
     assert_eq!(planned.thaw, BTreeSet::from([leases[2].unit()]));
     assert!(planned.stop.is_empty());
+}
+
+#[test]
+fn the_owners_game_in_front_clears_the_laptop_and_leaving_it_gives_everything_back() {
+    use super::admission::{Class, Reason, decide};
+    let root = tempfile::tempdir().unwrap();
+    let (dir, limits) = (root.path().join("mode"), Limits::bundled());
+    let seen = |idle: bool, focused: &str, now: u64| {
+        let game_in_front = super::game_window::titled(focused.as_bytes(), &["Game 5 - Google Chrome".to_owned()]);
+        mode_tick::tick_in(&host(root.path()), Seat { idle: Some(idle), game_in_front }, Power::default(), settings(root.path()), &dir, now);
+        mode::read(&dir)
+    };
+    let leases = ["heavy", "moderate", "gpu", "native"].map(|class| Lease { class: class.to_owned(), ..heavy(class, "lane") });
+    let units = leases.iter().map(Lease::unit).collect::<BTreeSet<_>>();
+    let planned = |state: &mode::State, frozen: &BTreeSet<String>| {
+        let effects = limits.effects(state.mode);
+        plan(&Observed { gaming: false, pause_heavy: effects.pause_heavy, pause_all: effects.pause_all, processes: &[], leases: &leases, frozen }, |_| true, |_| true)
+    };
+    let admits = |state: &mode::State, class: Class, now: u64| {
+        let mut facts = super::fixtures::facts(class);
+        facts.game_in_front = mode::pauses_all_at(state, &limits, now);
+        decide(&facts) != Reason::DeferGaming
+    };
+    let playing = seen(false, r#"{"title":"Game 5 - Google Chrome"}"#, 1_000);
+    assert_eq!(playing.mode, Mode::Game);
+    assert!([Class::Heavy, Class::Moderate, Class::Gpu, Class::Native, Class::Tom].into_iter().all(|class| !admits(&playing, class, 1_010)));
+    assert!([Class::Agent, Class::Critical].into_iter().all(|class| admits(&playing, class, 1_010)));
+    let paused = planned(&playing, &BTreeSet::new());
+    assert_eq!((&paused.freeze, paused.stop.len(), paused.kill.len()), (&units, 0, 0), "running work pauses and nothing is ended");
+    assert!(admits(&playing, Class::Heavy, 1_000 + 3_600), "a stopped tick never leaves the host held");
+    let left = seen(false, r#"{"title":"Issue 9 - Game 5 tracker - Google Chrome"}"#, 1_030);
+    assert_eq!((left.mode, planned(&left, &units).thaw), (Mode::Desktop, units.clone()));
+    assert!(admits(&left, Class::Heavy, 1_031));
+    assert_eq!(seen(true, r#"{"title":"Game 5 - Google Chrome"}"#, 1_060).mode, Mode::Away, "a game left open while he is gone holds nothing");
 }

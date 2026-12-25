@@ -36,6 +36,7 @@ mod judge;
 mod lane_scope;
 mod lane_tree;
 mod line_refusals;
+mod local_run;
 mod log;
 mod offload_job;
 mod queue_checks;

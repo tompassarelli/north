@@ -54,7 +54,20 @@ fn repository(top: &Path, home: &Path) -> Result<(String, String, PathBuf), Stri
 
 pub(super) fn capture(directory: &Path, command: &[String]) -> Result<Lane, Declined> {
     let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| Declined::Failed("HOME is unset".to_owned()))?;
+    names_no_ignored_file(directory, command)?;
     gather(directory, &home).map_err(Declined::Failed)?.ship(command)
+}
+
+const KEPT_IN_SLOTS: [&str; 2] = ["target", "node_modules"];
+
+pub(super) fn names_no_ignored_file(directory: &Path, command: &[String]) -> Result<(), Declined> {
+    let words = unwrapped(command).iter().flat_map(|word| word.split_whitespace()).filter_map(|word| word.rsplit('=').next());
+    let left_behind = |word: &&str| {
+        let word = word.trim_matches(['\'', '"']);
+        let path = Path::new(word.strip_prefix("./").unwrap_or(word));
+        path.is_relative() && !KEPT_IN_SLOTS.iter().any(|kept| path.starts_with(kept)) && directory.join(path).exists() && git(directory, &["check-ignore", "-q", "--", &path.to_string_lossy()]).is_ok()
+    };
+    words.filter(|word| !word.is_empty() && !word.starts_with('-')).find(left_behind).map_or(Ok(()), |word| Err(Declined::refused("git-ignored file", format!("the command names {word}, which git ignores, so a build host would run without it"))))
 }
 
 pub(super) struct Gathered {

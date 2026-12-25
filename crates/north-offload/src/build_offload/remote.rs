@@ -41,7 +41,7 @@ before=$(locks)
 cd "$slot/$sub"
 if [ "$1" = north ] || { [ "${1##*/}" = north ] && [ "${1#/}" != "$1" ] && [ ! -x "$1" ]; }; then shift; set -- "$north" "$@"; fi
 echo @SYNCED@
-@GO@exec 8<&0
+@GO@@INSTALL@exec 8<&0
 @MARK@=1 @SHIP@=$shipped @TARGET@=$slot_target @HEAD@=$slot_head "$north" capacity host run --class heavy --owner "$owner" --timeout-seconds "$limit" -- @WRAP@"$@" 9>&- 8<&- &
 child=$!
 ( cat <&8 >/dev/null; kill -TERM "$child" 2>/dev/null ) 9>&- &
@@ -87,11 +87,17 @@ pub(super) enum Trust {
 
 const SANDBOX: &str = r#""$north" capacity sandbox --lane "$slot" -- "#;
 
+/// A lane with a bun.lock gets its packages before its job, in a lease of its own and inside the fetch sandbox; lane code runs in neither, since the lifecycle scripts wait for the job itself, which has no network.
+const INSTALL: &str = r#"if [ -f "$slot/bun.lock" ]; then ( cd "$slot" && @MARK@=1 "$north" capacity host run --class moderate --owner "$owner" --timeout-seconds 600 -- "$north" depbox fetch -- bun install --frozen-lockfile --ignore-scripts ) </dev/null >&2 9>&- || exit 98; fi
+"#;
+
 const GO: &str = "[ \"$(head -c 1)\" = g ] || exit 95\n";
 
 /// The script that rebuilds a lane on a host and runs the job there under that host's capacity run, which enters the lane's flake dev shell, inside the sandbox for a pulled run.
 pub(super) fn script(trust: Trust) -> String {
-    SCRIPT.replace("@FILL@", &fill_part()).replace("@WRAP@", match trust { Trust::Own => "", Trust::Pulled => SANDBOX }).replace("@GO@", match trust { Trust::Own => GO, Trust::Pulled => "" }).replace("@SYNCED@", SYNCED).replace("@MARK@", REMOTE_MARK).replace("@SHIP@", SHIP_SECONDS_ENV).replace("@TARGET@", SLOT_TARGET_ENV).replace("@HEAD@", SLOT_HEAD_ENV)
+    SCRIPT.replace("@FILL@", &fill_part()).replace("@WRAP@", match trust { Trust::Own => "", Trust::Pulled => SANDBOX })
+        .replace("@INSTALL@", match trust { Trust::Own => INSTALL, Trust::Pulled => "" })
+        .replace("@GO@", match trust { Trust::Own => GO, Trust::Pulled => "" }).replace("@SYNCED@", SYNCED).replace("@MARK@", REMOTE_MARK).replace("@SHIP@", SHIP_SECONDS_ENV).replace("@TARGET@", SLOT_TARGET_ENV).replace("@HEAD@", SLOT_HEAD_ENV)
 }
 
 /// The arguments the script takes for an offer.

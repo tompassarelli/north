@@ -19,6 +19,7 @@ pub fn admit_enriched(mut facts: Facts, host: &Host) -> admission::Admission {
         facts.game_reserve_agent_cpus = mode_tick::confined_agent_cpus(&agent_load::Host::from_env());
     }
     facts.gaming |= facts.game_reserve_agent_cpus.is_some() || agent_load::gaming_marked(&agent_load::capacity_root());
+    facts.game_in_front |= super::mode::pauses_all();
     facts.run_queue_load = facts.run_queue_load.or_else(|| run_queue_load(facts.cpu_some_avg10_basis_points));
     let disk_measured = facts.disk_free_gib.is_none();
     facts.disk_free_gib = facts.disk_free_gib.or_else(root_disk_free_gib);

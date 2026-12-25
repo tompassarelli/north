@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use super::agent_load::{self, Host, Plan, Process};
 use super::mode::Effects;
-use super::mode_tick::{self, Power};
+use super::game_window;
+use super::mode_tick::{self, Power, Seat};
 use north_base::platform::process::status_within;
 
 const USAGE: &str = "usage: north capacity laptop-auto [--dry-run]";
@@ -118,16 +119,16 @@ pub fn on_battery(effects: Effects, battery: Option<u8>) -> Effects {
 }
 
 pub fn shed(host: &Host, effects: Effects, processes: &[Process]) -> Plan {
-    let gaming = effects.hold || effects.reserve;
+    let gaming = (effects.hold || effects.reserve) && !effects.pause_all;
     let game_reserve = effects.reserve && !effects.pause_heavy;
     if let Some(hold) = agent_load::hold_batch_under_pressure(host, game_reserve) {
         println!("agent-load: batch slice {} at protected CPU pressure {:.2}%", if hold.frozen { "frozen" } else { "thawed" }, hold.pressure_basis_points / 100.0);
     }
-    let plan = agent_load::enforce(host, gaming, effects.pause_heavy, processes);
+    let plan = agent_load::enforce(host, gaming, effects, processes);
     if plan != Plan::default() {
         println!(
-            "agent-load: gaming={gaming} pause_heavy={} stopped {:?} froze {:?} thawed {:?} killed {:?}",
-            effects.pause_heavy, plan.stop, plan.freeze, plan.thaw, plan.kill
+            "agent-load: gaming={gaming} pause_heavy={} pause_all={} stopped {:?} froze {:?} thawed {:?} killed {:?}",
+            effects.pause_heavy, effects.pause_all, plan.stop, plan.freeze, plan.thaw, plan.kill
         );
     }
     plan
@@ -252,7 +253,7 @@ pub fn run(arguments: &[String]) -> u8 {
         println!("{}", sample(&host, idle, preparing_for_sleep(), battery));
         return 0;
     }
-    let applied = mode_tick::tick(&host, idle, Power { battery, cpu_celsius: cpu_celsius(&hwmon()) });
+    let applied = mode_tick::tick(&host, Seat { idle, game_in_front: game_window::in_front() }, Power { battery, cpu_celsius: cpu_celsius(&hwmon()) });
     applied.lines.iter().for_each(|line| println!("{line}"));
     let notify = std::env::var_os("LAPTOP_AUTO_NOTIFY").unwrap_or_else(|| "notify-send".into());
     if let Some(notice) = &applied.notice {

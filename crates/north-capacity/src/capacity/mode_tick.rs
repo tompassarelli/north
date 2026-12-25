@@ -51,24 +51,31 @@ fn host_cpus() -> u32 {
     std::thread::available_parallelism().map_or(1, |count| u32::try_from(count.get()).unwrap_or(u32::MAX))
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Seat {
+    pub idle: Option<bool>,
+    pub game_in_front: bool,
+}
+
 pub struct Applied {
     pub effects: Effects,
     pub lines: Vec<String>,
     pub notice: Option<String>,
 }
 
-pub fn tick(host: &Host, seat_idle: Option<bool>, power: Power) -> Applied {
-    tick_in(host, seat_idle, power, game_reserve::Settings::from_env(), &state_dir(), now())
+pub fn tick(host: &Host, at: Seat, power: Power) -> Applied {
+    tick_in(host, at, power, game_reserve::Settings::from_env(), &state_dir(), now())
 }
 
-pub fn tick_in(host: &Host, seat_idle: Option<bool>, power: Power, mut reserve: game_reserve::Settings, dir: &Path, now: u64) -> Applied {
+pub fn tick_in(host: &Host, at: Seat, power: Power, mut reserve: game_reserve::Settings, dir: &Path, now: u64) -> Applied {
     let limits = Limits::bundled();
     let previous = read(dir);
     let seat = SeatPressure::read(&reserve.cgroup);
     let seen = Observation {
         now,
         game_running: game_reserve::playing(&reserve),
-        seat_idle,
+        game_in_front: at.game_in_front,
+        seat_idle: at.idle,
         protected_psi: protected_psi(&reserve.cgroup, seat),
     };
     let (mut state, stepped) = step(&previous, &seen, &limits);

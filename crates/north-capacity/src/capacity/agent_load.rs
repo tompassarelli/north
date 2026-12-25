@@ -11,6 +11,7 @@ use serde_json::json;
 
 use super::admission::Profile;
 use super::lease_deadline;
+use super::mode::Effects;
 use super::pressure_target::{Band, band_for};
 
 const WISP_DATA: &str = "/.local/share/wisp/";
@@ -217,6 +218,7 @@ pub struct Plan {
 pub struct Observed<'a> {
     pub gaming: bool,
     pub pause_heavy: bool,
+    pub pause_all: bool,
     pub processes: &'a [Process],
     pub leases: &'a [Lease],
     pub frozen: &'a BTreeSet<String>,
@@ -261,6 +263,9 @@ impl Plan {
 }
 
 fn frozen(class: &str, observed: &Observed) -> bool {
+    if observed.pause_all {
+        return !matches!(class, "agent" | "critical");
+    }
     match class {
         "exclusive" | "gpu" => observed.gaming,
         "heavy" => observed.pause_heavy,
@@ -317,7 +322,7 @@ pub fn hold_batch_under_pressure(host: &Host, game_reserve: bool) -> Option<Pres
 
 pub fn reap_orphans(host: &Host, processes: &[Process]) -> Plan {
     let leases = leases(host);
-    let observed = Observed { gaming: false, pause_heavy: false, processes, leases: &leases, frozen: &BTreeSet::new() };
+    let observed = Observed { gaming: false, pause_heavy: false, pause_all: false, processes, leases: &leases, frozen: &BTreeSet::new() };
     let plan = plan(&observed, |lease| lease.scope_dir(host).is_dir(), |lease| wrapper_alive(host, lease));
     plan.stop.iter().for_each(|unit| {
         systemctl_user(host, "stop", unit);
@@ -342,11 +347,11 @@ fn systemctl_user(host: &Host, verb: &str, unit: &str) -> bool {
     Command::new(&host.systemctl).args(["--user", verb, unit]).status().is_ok_and(|status| status.success())
 }
 
-pub fn enforce(host: &Host, gaming: bool, pause_heavy: bool, processes: &[Process]) -> Plan {
+pub fn enforce(host: &Host, gaming: bool, Effects { pause_heavy, pause_all, .. }: Effects, processes: &[Process]) -> Plan {
     let leases = leases(host);
     let frozen_path = host.capacity.join("gaming-frozen.json");
     let frozen: BTreeSet<String> = fs::read(&frozen_path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
-    let observed = Observed { gaming, pause_heavy, processes, leases: &leases, frozen: &frozen };
+    let observed = Observed { gaming, pause_heavy, pause_all, processes, leases: &leases, frozen: &frozen };
     let plan = plan(
         &observed,
         |lease| lease.scope_dir(host).is_dir(),
@@ -370,7 +375,7 @@ pub fn enforce(host: &Host, gaming: bool, pause_heavy: bool, processes: &[Proces
         }
     }
     let live = leases.iter().map(Lease::unit).collect::<BTreeSet<_>>();
-    let still: BTreeSet<String> = if gaming || pause_heavy {
+    let still: BTreeSet<String> = if gaming || pause_heavy || pause_all {
         frozen.union(&plan.freeze).filter(|unit| live.contains(*unit) && !unfrozen.contains(*unit) && (!plan.thaw.contains(*unit) || unthawed.contains(*unit))).cloned().collect()
     } else {
         unthawed.into_iter().filter(|unit| live.contains(unit)).collect()

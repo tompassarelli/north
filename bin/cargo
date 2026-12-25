@@ -7,10 +7,14 @@ if [ "$name" != rustc ] || [ -z "${CARGO_MANIFEST_DIR:-}" ]; then
     exec "$north" capacity gate "$0" "$@"
   fi
 fi
-self=$(readlink -f "$0")
+is_shim() {
+  second=
+  { read -r _ && read -r second; } <"$1" 2>/dev/null
+  [ "$second" = '# north capacity gate shim: the real program is the next one on PATH that is not a shim' ]
+}
 IFS=:
 for dir in $PATH; do
-  if [ -x "$dir/$name" ] && [ "$(readlink -f "$dir/$name")" != "$self" ]; then
+  if [ -f "$dir/$name" ] && [ -x "$dir/$name" ] && ! is_shim "$dir/$name"; then
     exec "$dir/$name" "$@"
   fi
 done

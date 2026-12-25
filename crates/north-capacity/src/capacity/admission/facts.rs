@@ -109,6 +109,9 @@ pub struct Facts {
     pub within_exclusive: bool,
     #[serde(default)]
     pub gaming: bool,
+    /// Whether the owner is playing here, which holds every class but agent leases and landing work.
+    #[serde(default)]
+    pub game_in_front: bool,
     #[serde(default)]
     pub gaming_class: Option<Class>,
     #[serde(default)]

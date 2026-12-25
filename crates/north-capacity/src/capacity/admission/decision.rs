@@ -33,7 +33,7 @@ fn deferred_before_class(facts: &Facts) -> Option<Reason> {
     if facts.land_check_waiting && land_claim::yields(facts.class, facts.holds_offload_slot) {
         return Some(Reason::DeferLandCheckWaiting);
     }
-    if facts.gaming && gaming_deferred(facts, facts.gaming_class.unwrap_or(facts.class)) {
+    if gaming_deferred(facts, facts.gaming_class.unwrap_or(facts.class)) {
         return Some(Reason::DeferGaming);
     }
     if game_memory_short(facts) {
@@ -52,7 +52,7 @@ fn deferred_before_class(facts: &Facts) -> Option<Reason> {
 }
 
 pub(crate) fn host_holds(facts: &Facts, class: Class) -> bool {
-    (facts.gaming && gaming_deferred(facts, class)) || (class == Class::Heavy && disk_below_floor(facts))
+    gaming_deferred(facts, class) || (class == Class::Heavy && disk_below_floor(facts))
 }
 
 fn invalid(facts: &Facts) -> bool {

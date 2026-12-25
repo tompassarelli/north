@@ -190,7 +190,7 @@ fn not_gating(outcome: &Path) -> Vec<String> {
 
 fn placement(config: &Config, north: &str, alone: bool) -> (Config, Environment) {
     if alone && tests_after_landing() {
-        return (config.without_placement(), Environment::local(north.to_owned()));
+        return (config.without_placement(), Environment { leases_inferred: true, ..Environment::local(north.to_owned()) });
     }
     (config.clone(), Environment::load(north.to_owned()))
 }

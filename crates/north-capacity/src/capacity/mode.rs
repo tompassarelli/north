@@ -29,6 +29,7 @@ pub enum Mode {
     #[default]
     Desktop,
     Play,
+    Game,
 }
 
 impl Mode {
@@ -37,6 +38,7 @@ impl Mode {
             Self::Away => "away",
             Self::Desktop => "desktop",
             Self::Play => "play",
+            Self::Game => "game",
         }
     }
 }
@@ -46,18 +48,29 @@ pub struct Effects {
     pub reserve: bool,
     pub hold: bool,
     pub pause_heavy: bool,
+    pub pause_all: bool,
     pub build_host: bool,
 }
 
 pub fn effects(table: &[String], mode: Mode) -> Effects {
     let flags = table.iter().find_map(|row| row.strip_prefix(mode.name())?.strip_prefix(':')).unwrap_or_default();
     let has = |flag: &str| flags.split(',').map(str::trim).any(|item| item == flag);
-    Effects { reserve: has("reserve"), hold: has("hold"), pause_heavy: has("pause-heavy"), build_host: has("build-host") }
+    let pause_all = has("pause-all");
+    Effects { reserve: has("reserve"), hold: has("hold"), pause_heavy: pause_all || has("pause-heavy"), pause_all, build_host: has("build-host") }
 }
 
 impl Effects {
     pub fn confined(self, enforced: bool) -> Self {
         Self { pause_heavy: self.pause_heavy || (self.reserve && !enforced), ..self }
+    }
+
+    fn paused(self) -> Option<&'static str> {
+        match self {
+            Self { pause_all: true, .. } => Some("every other job here paused, and new ones wait or go to a build host"),
+            Self { pause_heavy: true, reserve: true, .. } => Some("heavy batch paused until the CPU split is enforced"),
+            Self { pause_heavy: true, .. } => Some("heavy batch paused"),
+            _ => None,
+        }
     }
 }
 
@@ -167,6 +180,7 @@ impl Limits {
 pub struct Observation {
     pub now: u64,
     pub game_running: bool,
+    pub game_in_front: bool,
     pub seat_idle: Option<bool>,
     pub protected_psi: Option<f64>,
 }
@@ -205,11 +219,15 @@ pub fn step(state: &State, seen: &Observation, limits: &Limits) -> (State, Stepp
     }
     next.mode = mode;
     next.reason = reason;
-    let adjustment = if mode == Mode::Play { size(&mut next, seen, limits) } else { None };
+    let notice = notice.filter(|_| mode != Mode::Game);
+    let adjustment = if matches!(mode, Mode::Play | Mode::Game) { size(&mut next, seen, limits) } else { None };
     (next, Stepped { adjustment, notice })
 }
 
 fn classify(state: &State, seen: &Observation) -> (Mode, String) {
+    if seen.game_in_front && seen.seat_idle != Some(true) {
+        return (Mode::Game, "the owner is playing: his game is the window in front".to_owned());
+    }
     if let Some(hold) = &state.hold {
         return (Mode::Play, format!("playtest lease from Tom's prompt \"{}\" until {}", hold.phrase, clock(hold.until)));
     }
@@ -323,8 +341,16 @@ pub fn builds_here_at(state: &State, limits: &Limits, now: u64) -> bool {
     limits.effects(state.mode).build_host && now.saturating_sub(state.ticked) <= limits.build_host_fresh_seconds
 }
 
+pub fn pauses_all_at(state: &State, limits: &Limits, now: u64) -> bool {
+    limits.effects(state.mode).pause_all && now.saturating_sub(state.ticked) <= limits.build_host_fresh_seconds
+}
+
+pub fn pauses_all() -> bool {
+    pauses_all_at(&read(&state_dir()), &Limits::bundled(), now())
+}
+
 pub fn leases_own_builds_at(checking: bool, state: &State, limits: &Limits, now: u64) -> bool {
-    !checking && builds_here_at(state, limits, now)
+    !checking && (builds_here_at(state, limits, now) || pauses_all_at(state, limits, now))
 }
 
 pub fn leases_own_builds() -> bool {
@@ -354,9 +380,7 @@ pub fn status_line(state: &State, limits: &Limits, split: Option<&game_reserve::
     if let Some(confined) = &confined {
         applied.push(confined);
     }
-    if effects.pause_heavy {
-        applied.push(if effects.reserve { "heavy batch paused until the CPU split is enforced" } else { "heavy batch paused" });
-    }
+    applied.extend(effects.paused());
     if applied.is_empty() {
         applied.push("no reservation; agents run at their slice weights");
     }

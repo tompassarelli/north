@@ -119,6 +119,8 @@ pub(super) struct Environment {
     pub(super) runner: Option<String>,
     pub(super) off_host: bool,
     pub(super) local: bool,
+    /// Whether an inferred check, a whole test suite, runs through `capacity host run` as any heavy run on this host does.
+    pub(super) leases_inferred: bool,
     pub(super) lander_slot: bool,
     pub(super) record_reuse: bool,
     pub(super) after_at_lander_rank: bool,
@@ -127,7 +129,7 @@ pub(super) struct Environment {
 
 impl Environment {
     pub(super) fn local(north: String) -> Self {
-        Self { capacity: String::new(), offload_host: String::new(), timeout: std::env::var("SAFE_PUSH_LAND_CHECK_TIMEOUT").ok().and_then(|value| value.parse().ok()), runner: None, off_host: false, local: false, lander_slot: false, record_reuse: false, after_at_lander_rank: true, north }
+        Self { capacity: String::new(), offload_host: String::new(), timeout: std::env::var("SAFE_PUSH_LAND_CHECK_TIMEOUT").ok().and_then(|value| value.parse().ok()), runner: None, off_host: false, local: false, leases_inferred: false, lander_slot: false, record_reuse: false, after_at_lander_rank: true, north }
     }
 
     pub(super) fn load(north: String) -> Self {
@@ -139,6 +141,7 @@ impl Environment {
             runner: std::env::var("SAFE_PUSH_LAND_RUNNER").ok().filter(|runner| !runner.is_empty()),
             off_host: off_host(std::env::var(OFF_HOST_ENV).is_ok_and(|value| value == "1"), orchestration::read().ok().as_ref(), &north_base::platform::host::name()),
             local: std::env::var(LOCAL_ENV).is_ok_and(|value| value == "1"),
+            leases_inferred: false,
             lander_slot: std::env::var(LANDER_SLOT_ENV).is_ok_and(|value| value == "1"),
             record_reuse: std::env::var(RECORD_ENV).is_ok_and(|value| value == "1"),
             after_at_lander_rank: harness::document(harness::DEFAULTS).get(AT_LANDER_RANK).and_then(|entry| entry.get("value")).and_then(|value| value.as_bool()).unwrap_or(true),

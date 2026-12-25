@@ -8,7 +8,7 @@ use north_foundation::foundation::offload::ONE_LANE_ENV;
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::process::{Child, Command};
 
-use crate::land::slots::select::{Config, Placement};
+use crate::land::slots::select::Placement;
 use crate::land::slots::{lint_gate, listed_crates, unit_reuse, verdict_key};
 use north_base::verdict_cache::reuse_log;
 use crate::landing::check_timings::outcomes::{CrateSplit, Outcome as CheckOutcome, Record, Records};
@@ -20,11 +20,9 @@ use super::{ACTIONS_CLASS, CANCELLED_STATUS, KILLED_STATUS, OFFLOAD_GRACE, REAP,
 use super::log::{new_log, Sink, tee};
 use super::steps;
 use super::lane_scope;
-use super::check_north;
 
 const STORE_SYNC: std::time::Duration = std::time::Duration::from_secs(90);
 const CANDIDATE: [&str; 3] = ["--worker-sandbox", "--candidate", "--"];
-const SERVING_ENV: &str = "NORTH_LAND_SERVING";
 
 #[derive(Clone, Copy)]
 pub(super) struct Attempt {
@@ -104,7 +102,7 @@ fn confined_to_candidate(north: &str, argv: Vec<String>) -> Vec<String> {
 }
 
 /// The words that run the check command `observed` on this host in its dependency box, outside any candidate confinement.
-fn local_step(north: &str, observed: String) -> Vec<String> {
+pub(super) fn local_step(north: &str, observed: String) -> Vec<String> {
     ["env".to_owned(), "-u".to_owned(), north_foundation::foundation::offload::TREES_ENV.to_owned(), north.to_owned(), "depbox".to_owned(), "check".to_owned(), "--".to_owned(), "bash".to_owned(), "-euo".to_owned(), "pipefail".to_owned(), "-c".to_owned(), observed].into()
 }
 
@@ -145,11 +143,6 @@ impl Shared {
 
     pub(super) fn scope_environment(&self) -> Vec<(&'static str, String)> {
         verdict_key::selection_environment(self.scope.as_ref(), self.it.as_deref(), self.selected_paths.as_deref())
-    }
-
-    /// Whether `command` runs outside the candidate confinement: only a step of an after-landing run whose line the landing's base names machine-bound, as it reads this host's checkouts, user manager and agent state the confinement hides, and a landing cannot add to its base's list (south#138).
-    fn machine_bound_after_landing(&self, command: &str) -> bool {
-        self.arguments.after && !self.arguments.base.is_empty() && Config::load(&self.root, &self.arguments.base).machine_bound_reason(command).is_some()
     }
 
     fn land_runner(&self) -> String {
@@ -220,7 +213,7 @@ impl Shared {
         self.arguments.after && !self.arguments.batch.lanes.is_empty() && self.config.lane_scoped(command)
     }
 
-    fn wrapped(&self, north: &str, command: &str) -> String {
+    pub(super) fn wrapped(&self, north: &str, command: &str) -> String {
         if self.lane_scoped(command) {
             lane_scope::wrapped(command, &self.arguments.batch.lanes)
         } else if self.observes(command) {
@@ -271,11 +264,7 @@ impl Shared {
             say(&format!("safe-push: offloading to {host}{suffix}"));
             under_capacity(capacity, shell_deadline(&environment.north, timeout + OFFLOAD_GRACE, &offload))
         } else {
-            let observed = check_north::own(&environment.north, command, self.wrapped(&unit_reuse::quote(&environment.north), command));
-            let confined = std::env::var_os(SERVING_ENV).is_some_and(|serving| serving == "1") && !self.machine_bound_after_landing(command);
-            let local = if confined { confined_step(&environment.north, observed) } else { local_step(&environment.north, observed) };
-            let capacity = if leased { "" } else { environment.capacity.as_str() };
-            under_capacity(capacity, shell_deadline(&environment.north, timeout, &local))
+            self.local_argv(command, leased, timeout)
         };
         let ran = self.spawn_argv(command, argv, tree, timeout, dir).await;
         if observing && let Ok(ran) = &ran {

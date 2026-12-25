@@ -83,5 +83,8 @@ pub fn hand_over(candidate: &Candidate, job: &Job, peer: std::os::unix::net::Uni
         return Err(Some(Declined::artifact()));
     }
     let Prepared { lane, command, sink } = prepare(job)?;
+    if lane.top.join("bun.lock").is_file() {
+        return Err(Some(Declined::refused("bun packages", "the lane has a bun.lock, and a run another host pulls has no network to install its packages with".to_owned())));
+    }
     remote::hand_over(peer, &lane, &Job { command: &command, ..*job }, sink, announce)
 }

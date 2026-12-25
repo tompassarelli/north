@@ -53,6 +53,7 @@ pub fn facts(class: Class) -> Facts {
         exclusive_leases: Vec::new(),
         within_exclusive: false,
         gaming: false,
+        game_in_front: false,
         gaming_class: None,
         game_reserve_agent_cpus: None,
         queued_ahead_tickets: Vec::new(),

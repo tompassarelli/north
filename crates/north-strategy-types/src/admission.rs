@@ -90,6 +90,8 @@ pub struct Snapshot {
     /// The Wisp LAN pair leases this host's queue directory holds.
     pub queued_pair_leases: Vec<PairLease>,
     pub gaming: bool,
+    #[serde(default)]
+    pub game_in_front: bool,
     pub game_reserve_agent_cpus: Option<u32>,
     pub run_queue_load: Option<f64>,
     #[serde(rename = "diskFreeGiB")]

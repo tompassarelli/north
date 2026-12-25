@@ -12,7 +12,9 @@ use north_foundation::foundation::exit::{KILLED, NO_VERDICT, TIMED_OUT};
 use super::lease_lifecycle::{Ledger, Phase};
 use north_base::platform::attribution::{self, Cause, Harness};
 
-const USAGE: &str = "usage: north capacity deadline [--wall] LEASE_FILE|- SECONDS -- COMMAND...";
+const USAGE: &str = "usage: north capacity deadline [--wall] LEASE_FILE|held|- SECONDS -- COMMAND...";
+/// The lease the caller itself runs under, or none.
+const HELD: &str = "held";
 const POLL: Duration = Duration::from_millis(250);
 const KILL_AFTER: Duration = Duration::from_secs(5);
 const REPORT_PATIENCE: Duration = Duration::from_secs(2);
@@ -117,6 +119,11 @@ impl Lease {
     fn named(argument: &str) -> Result<Self, String> {
         if argument == "-" {
             return Ok(Self { file: None, root: super::local_machine::runtime_root() });
+        }
+        if argument == HELD {
+            let root = super::local_machine::runtime_root();
+            let file = std::env::var("AGENT_CAPACITY_LEASE").ok().filter(|id| !id.is_empty()).map(|id| root.join("leases").join(format!("{id}.json")));
+            return Ok(Self { file, root });
         }
         let file = PathBuf::from(argument);
         let root = file.parent().and_then(Path::parent).map(Path::to_path_buf);
