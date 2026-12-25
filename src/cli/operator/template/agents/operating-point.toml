@@ -1,5 +1,5 @@
 date = "2026-01-01"
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 variant = "starter"
 policy_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 startup_tokens = 0

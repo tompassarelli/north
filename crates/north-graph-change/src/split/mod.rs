@@ -24,7 +24,7 @@ const GRAPH_PATIENCE: Duration = Duration::from_secs(5);
 
 const USAGE: &str = "usage: north graph split [--repo DIR] [--record FILE] [--plan FILE | --prompt FILE] [--model MODEL] [--effort EFFORT] --base SHA (--task FILE | -)
        north graph split --check ID --parts N [--repo DIR] [--record FILE]";
-const MODEL: &str = "claude-opus-5-5";
+const MODEL: &str = "claude-opus-5-6";
 const EFFORT: &str = "medium";
 const ATTEMPTS: usize = 2;
 const FLAGS: [&str; 10] = ["--prompt", "--repo", "--record", "--plan", "--model", "--effort", "--base", "--task", "--check", "--parts"];

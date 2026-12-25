@@ -14,7 +14,7 @@ pub struct Tier {
 }
 
 const SCREEN: Tier = Tier { name: "screen", model: "claude-haiku-5-5", effort: "low" };
-const CONFIRM: Tier = Tier { name: "confirm", model: "claude-sonnet-5-5", effort: "low" };
+const CONFIRM: Tier = Tier { name: "confirm", model: "claude-sonnet-5-6", effort: "low" };
 const PROMPT_VERSION: &str = "1";
 const CLEAN: &str = "NONE\n";
 const CHUNK_BYTES: usize = 48_000;

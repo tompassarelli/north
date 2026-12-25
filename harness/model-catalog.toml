@@ -37,7 +37,7 @@ source = "https://platform.claude.com/docs/en/about-claude/pricing"
 checked = 2026-10-11
 
 [models."claude:sonnet-high"]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "high"
 strengths = ["features","tooling","fixes with a known cause"]
 benchmarks = []
@@ -68,7 +68,7 @@ source = "https://platform.claude.com/docs/en/about-claude/pricing"
 checked = 2026-10-12
 
 [models."claude:opus-medium"]
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "medium"
 strengths = ["unknown-cause debugging","cross-module changes","planning and architecture"]
 benchmarks = [
@@ -102,7 +102,7 @@ source = "https://platform.claude.com/docs/en/about-claude/pricing"
 checked = 2026-10-11
 
 [models."claude:opus-high"]
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "high"
 strengths = ["execution problems left by Opus medium","multi-step reasoning"]
 benchmarks = [
@@ -136,7 +136,7 @@ source = "https://platform.claude.com/docs/en/about-claude/pricing"
 checked = 2026-10-11
 
 [models."claude:opus-xhigh"]
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 effort = "xhigh"
 strengths = ["execution problems left by Opus high","demanding analysis"]
 benchmarks = [

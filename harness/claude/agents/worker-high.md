@@ -1,7 +1,7 @@
 ---
 name: worker-high
 description: "Escalation only: work an Opus medium worker failed through a reasoning problem (wrong cause, two failed fixes). Never a first assignment, never for landing, capacity, client or leash stops."
-model: opus
+model: claude-opus-5-6
 effort: high
 permissionMode: bypassPermissions
 ---
