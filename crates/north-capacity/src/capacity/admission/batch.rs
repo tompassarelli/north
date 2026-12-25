@@ -105,7 +105,8 @@ fn batch_jobs_full(facts: &Facts) -> bool {
 }
 
 pub(crate) fn batch_fits(facts: &Facts, cpus: f64) -> bool {
-    facts.leased_batch_cpus + facts.unleased_heavy_cores + cpus <= batch_cpus(facts)
+    let unleased = (facts.unleased_heavy_cores - default_mib("unleased_allowance_cores")).max(0.0);
+    facts.leased_batch_cpus + unleased + cpus <= batch_cpus(facts)
 }
 
 /// Whether the land checks already running, with this one, charge more CPUs than the host's batch limit: a lease scope is held to its charge by CPUQuota, so a second check beside the first runs only while both fit, and a lone check always runs. A runtime canary's check takes a reserve of one canary check outside that sum, so a host whose land checks overfill it still answers its canary, which gex45 did not on 2026-11-13 under 29 leased batch CPUs of 20.

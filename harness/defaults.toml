@@ -244,6 +244,14 @@ source = "measured: same samples as run_queue_psi_attended, 2026-10-28 to 2026-1
 fallback = "facts stated without a CPU pressure reading defer on the run-queue load average plus the request's cores against the thread count; a live host that cannot read system pressure fails admission"
 consumers = ["crates/north-capacity/src/capacity/run_queue.rs"]
 
+[unleased_allowance_cores]
+value = 2
+allowed = { min = 0, max = 1024 }
+unit = "cores of CPU outside any lease that the batch CPU-capacity check forgives before counting the rest against the batch limit"
+source = "guess: idle agent sessions read 0.31 to 1.52 unleased cores on the laptop on 2026-12-25 and kept a second heavy lease out of its attended 12-CPU limit (north#1669), while 16 Codex sessions outside leases used 8.2 cores and drove it to load 129 on 2026-10-15; 2 sits between them, and a week of the watchdog's unleased samples beside load peaks settles it"
+fallback = "none: admission panics without it"
+consumers = ["crates/north-capacity/src/capacity/admission/batch.rs"]
+
 [quiet_idle_cores]
 value = 0.25
 allowed = { min = 0, max = 1024 }

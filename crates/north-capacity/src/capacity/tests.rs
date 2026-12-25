@@ -40,3 +40,13 @@ fn a_third_lease_on_an_eight_core_host_queues_when_two_already_charge_the_cores_
     beside_canary.leases.push(LeaseFact { canary: true, ..beside_canary.leases[0].clone() });
     assert_eq!(decide(&beside_canary), Reason::DeferCpuCapacity, "a second canary check waits for the reserve");
 }
+
+#[test]
+fn a_second_heavy_lease_fits_an_attended_twelve_cpu_limit_beside_idle_sessions_but_not_beside_busy_unleased_work() {
+    let laptop = |unleased: f64| {
+        let lease = LeaseFact { cpus: 6.0, created_at: -1.0e9, ..running("heavy") };
+        Facts { slice_cpus: Some(12.0), requested_cpus: 6.0, leased_batch_cpus: 6.0, unleased_heavy_cores: unleased, peer_batch_runs: 1, leases: vec![lease], ..facts(Class::Heavy) }
+    };
+    assert_eq!(decide(&laptop(0.33)), Reason::Run, "on 2026-12-25 0.31 to 1.52 cores of idle agent sessions held the laptop to one heavy build while tickets queued 20 to 40 minutes");
+    assert_eq!(decide(&laptop(8.2)), Reason::DeferCpuCapacity, "on 2026-10-15 16 Codex sessions outside leases used 8.2 cores and the laptop reached load 129");
+}
