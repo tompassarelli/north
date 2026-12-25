@@ -172,6 +172,7 @@ Commands:
   runtime update                                Promote origin/main as this host's north runtime with its own tree
   ops github budget                              Print each GitHub token's hourly limit left, every fleet session's spend against its hourly share and the costliest callers of the last hour from the broker's calls.log
   ops github push-token --host HOST...           Copy the short-lived push token to each HOST, trying a failed host again every 10 s until it has a fresh token or 27 min have passed
+  ops mailbox --repo OWNER/NAME --session NAME [--resend-after SECS] [--notify-after SECS]  One mailbox pass: while the repository is private, send the named Claude session one inbox message naming every mail:send issue and every mail:delivered one unread past --resend-after (default 900), then set mail:delivered; a closed session leaves mail:send; mail still unread --notify-after (default 900) after its resend raises a desktop notice
   runtime agy [VERSION]                         Install a checksum-verified Agy runtime and select it
   runtime claude [VERSION]                      Install a checksum-verified Claude runtime, probe it and select it
   runtime pi [VERSION]                       Install a checksum-verified Pi runtime from the newest stable earendil-works/pi release and select it

@@ -163,13 +163,14 @@ pub(super) fn runtime(arguments: &[String]) -> u8 {
 const OPS: &[(&str, Run)] = &[
     ("credentials", crate::credentials::run),
     ("github", ops_github),
+    ("mailbox", crate::cli::mailbox::run),
 ];
 
 pub(super) fn ops(arguments: &[String]) -> u8 {
     match arguments.split_first() {
         Some((verb, rest)) if let Some(run) = runner(OPS, verb) => run(rest),
         _ => {
-            eprintln!("usage: north ops (credentials|github) ...");
+            eprintln!("usage: north ops (credentials|github|mailbox) ...");
             2
         }
     }

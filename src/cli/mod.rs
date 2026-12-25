@@ -26,6 +26,7 @@ mod remote_serve;
 mod remote_serve_tests;
 mod infra;
 pub(crate) mod oneshot;
+pub(crate) mod mailbox;
 #[cfg(test)]
 mod south_land_tests;
 #[cfg(test)]
