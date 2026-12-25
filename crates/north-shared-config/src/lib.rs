@@ -18,12 +18,12 @@ pub mod secrets_seal;
 
 /// The longest a host may run on shared configuration after its last successful fetch of south's origin/main.
 pub const BOUND_SECONDS: u64 = 60 * 60;
-/// How long the fleet tick waits between fetches of south's origin/main.
+/// How long a host waits between fetches of south's origin/main.
 pub const REFRESH_SECONDS: u64 = 5 * 60;
-/// The longest one fetch of south may run before it is stopped, inside the fleet tick's wait for the refresh.
+/// The longest one fetch of south may run before it is stopped.
 pub const FETCH_LIMIT: Duration = Duration::from_secs(15);
 /// What keeps the snapshot fresh, named whenever a read finds it stale.
-pub const REFRESHER: &str = "the fleet tick (north fleet tick) refreshes it every 5 min";
+pub const REFRESHER: &str = "the capacity timers (north capacity laptop-auto and reap-orphans) refresh it every 5 min";
 const SOURCE: &str = "origin/main";
 const LOCK: &str = "refresh.lock";
 const WARNED: &str = "warned";

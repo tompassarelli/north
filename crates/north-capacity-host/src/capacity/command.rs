@@ -1,11 +1,20 @@
 use std::io::{Read, Write};
 
 use serde_json::json;
+use north_base::platform::shared_config;
 
 use super::admission::{self, Facts};
 use super::effects::Host;
 use super::enrich::admit_enriched;
 use super::{agent_load, carry, deadline, dev_shell, game_reserve, gaming, gate, host, laptop_auto, line, mode_command, native_hold, sandbox, seat_idle, seat_stall, unleased, warcraft, watchdog};
+
+/// Fetches south's settings when the last fetch is due, from the two 30 s jobs one of which runs on every host that admits work, since a snapshot past its bound gives every host its defaults (north#1666).
+fn tend_settings() {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return };
+    if let Some(Err(why)) = shared_config::refresh_if_due(&home, shared_config::now()) {
+        eprintln!("north capacity: {why}");
+    }
+}
 
 fn route(arguments: &[String], host: &Host) -> Option<u8> {
     let status = match arguments.first().map(String::as_str) {
@@ -15,6 +24,7 @@ fn route(arguments: &[String], host: &Host) -> Option<u8> {
             if arguments.len() == 1 {
                 (host.tend_disk)();
                 (host.tend_slots)();
+                tend_settings();
             }
             status
         }
@@ -26,6 +36,7 @@ fn route(arguments: &[String], host: &Host) -> Option<u8> {
             let status = agent_load::reap_orphans_run();
             (host.tend_disk)();
             (host.tend_slots)();
+            tend_settings();
             status
         }
         Some("gaming") => gaming::run(&arguments[1..]),

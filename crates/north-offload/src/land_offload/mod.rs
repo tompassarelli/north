@@ -351,6 +351,7 @@ fn choose(any: bool, placement: &Placement) -> u8 {
     }
     let Survey { here, reserved, holds_here, standing, others, remotes } = survey(in_reserve, placement);
     let claims = std::env::var_os(WORKER_REQUEST_ENV).is_none();
+    let answered: Vec<String> = remotes.iter().filter(|(_, room)| room.is_some()).map(|(name, _)| name.clone()).collect();
     if let Some(preferred) = placement.prefer.as_ref().filter(|preferred| if **preferred == here { holds_here } else { remotes.iter().any(|(name, room)| name == *preferred && room.is_some()) }) {
         println!("{preferred}");
         return 0;
@@ -380,7 +381,7 @@ fn choose(any: bool, placement: &Placement) -> u8 {
             0
         }
         Err(refused) => {
-            let claimed = if claims { others.as_slice() } else { &[] };
+            let claimed = if claims { claimable(&others, &answered) } else { Vec::new() };
             std::thread::scope(|scope| {
                 for machine in claimed {
                     scope.spawn(|| room::claim(Some(&machine.ssh)));
@@ -393,6 +394,11 @@ fn choose(any: bool, placement: &Placement) -> u8 {
             1
         }
     }
+}
+
+/// The machines a check no host took waits for: those that hold what it reads and answered, so only room is missing. A claim on any other keeps its worker builds out for a check it never runs (north#1677).
+fn claimable<'a>(others: &'a [host_table::Machine], answered: &[String]) -> Vec<&'a host_table::Machine> {
+    others.iter().filter(|machine| answered.contains(&machine.name)).collect()
 }
 
 struct Survey {

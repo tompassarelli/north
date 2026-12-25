@@ -138,7 +138,7 @@ impl Hosts {
         for host in taken.iter() {
             command.args(["--taken", host]);
         }
-        let chosen = command.current_dir(repo).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        let chosen = command.current_dir(repo).stdin(Stdio::null()).stderr(Stdio::inherit()).output();
         let host = chosen.ok().filter(|output| output.status.success()).map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned()).filter(|host| !host.is_empty());
         let Some(host) = host else {
             if north_base::platform::land_queue::test_root().is_some() {

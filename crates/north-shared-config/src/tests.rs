@@ -33,7 +33,7 @@ fn a_host_refuses_configuration_older_than_main_by_more_than_the_bound() {
     assert!(!current(home.path()).join("kept-out.md").exists());
     assert_eq!(fresh(home.path(), 1_000 + BOUND_SECONDS), Ok(stamp.clone()));
     let stale = fresh(home.path(), 1_001 + BOUND_SECONDS).unwrap_err();
-    assert!(stale.contains("past the 60 min bound, though the fleet tick (north fleet tick) refreshes it every 5 min"), "{stale}");
+    assert!(stale.contains("past the 60 min bound, though the capacity timers (north capacity laptop-auto and reap-orphans) refresh it every 5 min"), "{stale}");
 
     let late = 1_001 + BOUND_SECONDS * 3 / 4;
     assert_eq!(overdue(home.path(), late - 1), None, "a snapshot under three quarters of its bound was reported late");

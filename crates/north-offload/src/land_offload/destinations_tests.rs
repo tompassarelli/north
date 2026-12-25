@@ -62,6 +62,15 @@ fn a_laptop_closed_by_its_host_switches_runs_no_check_disk_keep_or_build_ahead_t
 }
 
 #[test]
+fn a_check_no_host_can_run_claims_none_of_them() {
+    let cfg: DocumentMut = "[hosts.gex45]\nssh = \"tom@gex45\"\n\n[hosts.cpx62]\nssh = \"tom@cpx62\"\n".parse().unwrap();
+    let machines = north_capacity::capacity::host_table::machines(&cfg);
+    assert!(crate::land_offload::claimable(&machines, &[]).is_empty(), "gex45 lacked a new repository's checkout and its after-landing run claimed it every 30 s, so gex45 admitted no heavy or moderate run from 1:56 to 2:08 AM on 2026-12-26 (north#1677)");
+    let full: Vec<&str> = crate::land_offload::claimable(&machines, &["cpx62".to_owned()]).into_iter().map(|machine| machine.name.as_str()).collect();
+    assert_eq!(full, ["cpx62"], "a host that only lacks room is still claimed");
+}
+
+#[test]
 fn ssh_destination_from_orchestration_toml_refuses_an_ssh_option_before_ssh_runs() {
     assert_eq!(HOSTS.matches("ssh = \"tom@gex45\"").count(), 1);
     let cfg: DocumentMut = HOSTS.replace("ssh = \"tom@gex45\"", "ssh = \"-oProxyCommand=touch /tmp/p gex45\"").parse().expect("fixture");
