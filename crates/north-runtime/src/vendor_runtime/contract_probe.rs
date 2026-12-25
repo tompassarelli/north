@@ -40,7 +40,7 @@ fn probe(binary: &Path) -> Result<Vec<String>, String> {
     let model = newest_opus(north_base::platform::harness::table(north_base::platform::harness::MODEL_CATALOG)).ok_or("north's model catalog names no claude-opus model")?;
     let version = Command::new(binary).arg("--version").env("DISABLE_AUTOUPDATER", "1").output().map_err(|error| format!("cannot run {}: {error}", binary.display()))?;
     let version = String::from_utf8_lossy(&version.stdout).split_whitespace().next().unwrap_or_default().to_owned();
-    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let directory = tempfile::tempdir_in(north_base::profiles::home().join(".local/state/north")).map_err(|error| error.to_string())?;
     let launcher = north_base::profiles::home().join(".local/bin/claude");
     let mut command = Command::new(&launcher);
     command.args(["-p", "--output-format", "stream-json", "--verbose", "--include-hook-events", "--model", &model, PROMPT]).current_dir(directory.path()).env("CLAUDE_RUNTIME", binary).env("DISABLE_AUTOUPDATER", "1");

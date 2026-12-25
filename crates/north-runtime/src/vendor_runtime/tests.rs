@@ -74,3 +74,10 @@ fn a_reinstall_with_a_different_binary_is_refused() {
     let refused = run(&Claude, &claude_fake(false), root.path(), &|_| true, "9.9.9").err().unwrap();
     assert_eq!(refused.0, "claude-runtime-update: existing runtime identity differs");
 }
+
+#[test]
+fn a_release_announces_only_models_newer_than_the_ones_already_named() {
+    let promoted = b"claude-haiku-4 claude-haiku-5 claude-sonnet-3-20240229 claude-opus-5-6 claude-opus-5-7 claude-fable-6";
+    let named = b"claude-haiku-5-5 claude-sonnet-5-6 claude-opus-5-6 claude-fable-5-2";
+    assert_eq!(super::model_news::unnamed(b"", promoted, named), ["claude-fable-6", "claude-opus-5-7"]);
+}
