@@ -222,6 +222,7 @@ pub(super) fn violations(repo: &Path, base: &str, head: &str) -> Result<Vec<Stri
                 || (status == b'R' && old_class != Some(Class::Python)));
         if (class == Class::Script && !list.ratchet.contains(&Class::Script))
             || (!new_python && list.allows(path, class))
+            || (new_python && list.library_admits(&old_list, path))
         {
             continue;
         }
@@ -235,7 +236,7 @@ pub(super) fn violations(repo: &Path, base: &str, head: &str) -> Result<Vec<Stri
             || status == b'A'
             || (matches!(status, b'R' | b'C') && old_class != Some(class))
         {
-            Some("R1 new Python path is forbidden or Script path is not allowlisted")
+            Some("R1 new Python path is outside a library allowlist entry already in the base revision, or Script path is not allowlisted")
         } else if line_count(&new) > old.as_ref().map_or(0, |bytes| line_count(bytes)) {
             Some("R2 Python or Script line count increased without an allowlist entry")
         } else {

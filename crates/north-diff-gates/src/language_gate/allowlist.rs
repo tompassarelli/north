@@ -1,4 +1,4 @@
-use super::{ALLOWLIST, Result};
+use super::{ALLOWLIST, LIBRARY_GAP, Result};
 use serde::Deserialize;
 use std::collections::{BTreeSet, VecDeque};
 use std::path::Path;
@@ -79,6 +79,13 @@ impl Allowlist {
         self.entries
             .iter()
             .any(|entry| entry.class == class && glob_matches(&entry.glob, path))
+    }
+
+    pub(super) fn library_admits(&self, base: &Self, path: &str) -> bool {
+        let library = |entry: &&Entry| {
+            entry.class == Class::Python && entry.gap.trim() == LIBRARY_GAP && glob_matches(&entry.glob, path)
+        };
+        self.entries.iter().filter(library).any(|entry| base.entries.iter().filter(library).any(|old| old.glob == entry.glob))
     }
 }
 

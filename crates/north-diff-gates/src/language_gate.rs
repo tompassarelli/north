@@ -1,6 +1,8 @@
 mod allowlist;
 mod guard;
 mod violations;
+#[cfg(test)]
+mod violations_tests;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -9,7 +11,7 @@ use violations::violations;
 pub use guard::run_guard;
 
 const ALLOWLIST: &str = ".language-allowlist.json";
-/// A Python entry whose gap is exactly this is a library that only has a Python interface, so it carries no Rust port record.
+/// A Python entry whose gap is exactly this is a library that only has a Python interface, so it carries no Rust port record and, once it is in the base revision, admits new files under its glob.
 const LIBRARY_GAP: &str = "library";
 const ALTERNATIVE: &str = "write it in Rust under src/ or as a north subcommand";
 const INPUT_LIMIT: u64 = 1024 * 1024;
