@@ -8,6 +8,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rustix::process::{CpuSet, Pid, sched_getaffinity, sched_setaffinity};
 use serde_json::{Value, json};
 
+use super::game_running::{Seen, running};
+
 const USAGE: &str = "usage: north capacity game-reserve on [--auto] | off | playing | status";
 const GAME_SLICE: &str = "game-reserve.slice";
 const AGENT_SLICE: &str = "agent.slice";
@@ -59,6 +61,7 @@ impl Settings {
 pub struct Entry {
     pub ppid: i32,
     pub comm: String,
+    pub program: String,
     pub cgroup: String,
     pub args: String,
     pub age: Option<f64>,
@@ -190,11 +193,12 @@ pub fn table(proc: &Path) -> BTreeMap<i32, Entry> {
             let fields = stat.get(stat.rfind(')')? + 2..)?.split(' ').collect::<Vec<_>>();
             let ppid = fields.get(1)?.parse().ok()?;
             let cgroup = cgroup.lines().find_map(|line| line.strip_prefix("0::")).unwrap_or_default().to_owned();
+            let program = String::from_utf8_lossy(cmdline.split(|byte| *byte == 0).next().unwrap_or_default()).into_owned();
             let args = String::from_utf8_lossy(&cmdline).replace('\0', " ");
             let started = fields.get(19).and_then(|ticks| ticks.trim().parse::<f64>().ok());
             let age = uptime.zip(started).map(|(up, ticks)| up - ticks / TICKS_PER_SECOND);
             let comm = stat.get(stat.find('(')? + 1..stat.rfind(')')?)?.to_owned();
-            Some((pid, Entry { ppid, comm, cgroup, args, age }))
+            Some((pid, Entry { ppid, comm, program, cgroup, args, age }))
         })
         .collect()
 }
@@ -353,8 +357,12 @@ pub fn confinement() -> Option<Confinement> {
     enforced_split(&Settings::from_env()).map(|split| Confinement { jobs: cpu_count(&split.agent_cpus), cpus: split.agent_cpus })
 }
 
-pub fn playing(settings: &Settings) -> bool {
-    table(&settings.proc).values().any(Entry::toms_game)
+/// The game the owner has running, in front or not.
+pub fn playing(settings: &Settings) -> Option<String> {
+    let table = table(&settings.proc);
+    let his: Vec<&Entry> = table.values().filter(|entry| entry.outside()).collect();
+    let seen: Vec<Seen> = his.iter().map(|entry| Seen { comm: &entry.comm, program: &entry.program, cgroup: &entry.cgroup }).collect();
+    running(&seen).or_else(|| his.iter().find(|entry| entry.toms_game()).map(|entry| entry.comm.clone()))
 }
 
 pub fn off(settings: &Settings) -> Result<String, String> {
@@ -394,7 +402,7 @@ pub fn run(arguments: &[String]) -> u8 {
         ["on"] => on(&settings, false),
         ["on", "--auto"] => on(&settings, true),
         ["off"] => off(&settings),
-        ["playing"] => return u8::from(!playing(&settings)),
+        ["playing"] => return u8::from(playing(&settings).is_none()),
         ["status"] => {
             let (live, line) = status(&settings);
             println!("{line}");

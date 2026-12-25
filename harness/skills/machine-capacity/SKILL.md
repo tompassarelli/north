@@ -29,7 +29,7 @@ Choose the smallest sufficient class, because oversized claims queue peers for n
 - critical only for the landing-train holder or a run with an explicit `--critical` release-blocker diagnostic, because it jumps the queue and ignores pressure.
 - Add `--priority tom-ask` to a moderate, heavy or gpu `run` or `session` whose output Tom is waiting on: it takes the place of the oldest ticket of its class and still obeys pressure, and each use is recorded.
 - runtime only for `north runtime update` building a landed north runtime, because every landing waits on that build (north#308).
-- Leave the game reserve and gaming hold to the automatic modes: `north capacity mode status` names away, desktop, game (his game is the window in front, so everything but agent leases and landing scans waits or goes to a build host) or play (a running game, or Tom saying he is testing or playing until he says he is done or two hours pass) and why.
+- Leave the game reserve and gaming hold to the automatic modes: `north capacity mode status` names away, desktop, game (he has a game running or his browser game in front, so everything but agent leases and landing scans waits or goes to a build host) or play (Tom saying he is testing or playing until he says he is done or two hours pass) and why.
 
 ## Read when
 

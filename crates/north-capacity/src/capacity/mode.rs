@@ -179,7 +179,7 @@ impl Limits {
 #[derive(Clone, Debug)]
 pub struct Observation {
     pub now: u64,
-    pub game_running: bool,
+    pub game_running: Option<String>,
     pub game_in_front: bool,
     pub seat_idle: Option<bool>,
     pub protected_psi: Option<f64>,
@@ -225,17 +225,19 @@ pub fn step(state: &State, seen: &Observation, limits: &Limits) -> (State, Stepp
 }
 
 fn classify(state: &State, seen: &Observation) -> (Mode, String) {
+    if let Some(game) = &seen.game_running {
+        return (Mode::Game, format!("the owner has a game running here: {game}"));
+    }
     if seen.game_in_front && seen.seat_idle != Some(true) {
         return (Mode::Game, "the owner is playing: his game is the window in front".to_owned());
     }
     if let Some(hold) = &state.hold {
         return (Mode::Play, format!("playtest lease from Tom's prompt \"{}\" until {}", hold.phrase, clock(hold.until)));
     }
-    let game = if seen.game_running { "; Tom's game is open" } else { "" };
     match seen.seat_idle {
-        Some(true) => (Mode::Away, format!("the seat is idle and no playtest lease is on{game}")),
-        Some(false) => (Mode::Desktop, format!("the seat is in use and no playtest lease is on{game}")),
-        None => (Mode::Desktop, format!("the seat idle hint is unreadable and no playtest lease is on{game}")),
+        Some(true) => (Mode::Away, "the seat is idle and no playtest lease is on".to_owned()),
+        Some(false) => (Mode::Desktop, "the seat is in use and no playtest lease is on".to_owned()),
+        None => (Mode::Desktop, "the seat idle hint is unreadable and no playtest lease is on".to_owned()),
     }
 }
 

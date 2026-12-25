@@ -13,6 +13,7 @@ pub mod provider_capacity;
 pub mod teardown;
 pub mod seat_idle;
 pub mod game_reserve;
+mod game_running;
 pub mod game_window;
 pub mod unleased;
 pub mod native_hold;
