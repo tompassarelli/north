@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::probe::{Breaker, Calm, Seat, watch};
 use super::report::resume_stopped;
-use super::{CALM_MS, Sample};
+use super::{CALM_MS, Sample, unit_patterns};
 
 struct Held(Receiver<()>);
 
@@ -56,4 +56,13 @@ fn a_sync_still_out_past_the_trip_time_trips_the_breaker_before_it_returns_and_t
     assert_eq!(calm.after(&fast(1_001_200 + CALM_MS - 1)), None);
     assert_eq!(calm.after(&fast(1_001_200 + CALM_MS)), Some(stopped.clone()), "the breaker starts each unit it stopped once, after the calm spell, with no operator (2026-11-18: the landers stayed stopped 6.8 h past the last stall)");
     assert_eq!(calm.after(&fast(1_001_200 + 2 * CALM_MS)), None, "units already started are not started again");
+}
+
+#[test]
+fn a_stall_leaves_the_landers_and_the_game_guard_running() {
+    let patterns = unit_patterns();
+    let stopped = |unit: &str| patterns.iter().any(|pattern| pattern.strip_suffix('*').map_or(pattern == unit, |start| unit.starts_with(start)));
+    let kept = ["north-land@north.service", "north-land-rest.service", "north-land-adopt-1.service", "laptop-auto.timer", "laptop-auto.service"];
+    assert!(!kept.into_iter().any(stopped), "one 3.1 s write stopped every landing for ten minutes and let the capacity mode go stale (north#1678)");
+    assert!(stopped("north-runtime-follow.service") && stopped("firn-host-follow.service"), "the rollouts, which write whole runtimes and systems, still stop");
 }
