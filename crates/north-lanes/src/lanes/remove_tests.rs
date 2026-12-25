@@ -88,3 +88,33 @@ fn a_lane_landed_on_origin_is_removed_while_the_hosts_local_main_lags_north_1036
     assert!(!lane.exists(), "{removed}");
     assert!(!git_in(&main, &["branch", "--list", "landed-on-origin"]).contains("landed-on-origin"));
 }
+
+#[test]
+fn a_clean_detached_lane_whose_commit_is_on_a_local_branch_is_removed_without_a_main_branch_north_1667() {
+    let container = Container::new();
+    let main = container.main();
+    git_in(&main, &["branch", "-m", "main", "first-slice"]);
+    git_in(&main, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+    let state = container.path().join("state");
+    let detached = |name: &str| {
+        let lane = container.lane(name);
+        git_in(&main, &["worktree", "add", "-q", "--detach", lane.to_str().unwrap(), "first-slice"]);
+        container.commit_in(&lane, "scratch.txt");
+        lane
+    };
+
+    let orphaned = detached("orphaned-commit");
+    let kept = remove(&orphaned, &state, &container.proc_root(), test_now()).unwrap_err();
+    assert!(kept.contains("unmerged") && orphaned.exists(), "{kept}");
+
+    let held = detached("before-after");
+    git_in(&main, &["branch", "v18", git_in(&held, &["rev-parse", "HEAD"]).trim()]);
+    fs::write(held.join("untracked.txt"), "uncommitted\n").unwrap();
+    let kept = remove(&held, &state, &container.proc_root(), test_now()).unwrap_err();
+    assert!(kept.contains("dirty") && held.exists(), "{kept}");
+
+    fs::remove_file(held.join("untracked.txt")).unwrap();
+    let removed = remove(&held, &state, &container.proc_root(), test_now()).expect("a detached lane held by a branch is spent");
+    assert!(!held.exists(), "{removed}");
+    assert!(git_in(&main, &["branch", "--list", "v18"]).contains("v18"));
+}

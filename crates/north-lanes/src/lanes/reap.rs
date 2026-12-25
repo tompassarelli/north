@@ -247,7 +247,9 @@ impl Sweep {
         }
         if git_ok(lane.main_dir, &["merge-base", "--is-ancestor", head, &lane.main_ref]) {
             facts.merged = true;
-        } else if branch != DETACHED {
+        } else if branch == DETACHED {
+            facts.merged = held_by_a_branch(lane.main_dir, head);
+        } else {
             let range = format!("{}..{branch_ref}", lane.main_ref);
             facts.evil_merge = git_out(lane.main_dir, &["rev-list", "--merges", &range]).is_none_or(|merges| !merges.is_empty());
             facts.equivalent = equivalent_to_main(lane.main_dir, &lane.main_ref, &format!("refs/heads/{branch}"));
@@ -366,6 +368,10 @@ pub(super) fn disposable(path: &str) -> bool {
     let compiled = [".tsbuildinfo", ".d.ts", ".d.ts.map", ".js", ".js.map"].iter().any(|suffix| path.ends_with(suffix));
     let generated_rules = path == "build/number-rules.json" || path.ends_with("/build/number-rules.json");
     cache(".direnv") || cache(".firn-cache") || cache("target") || cache("__pycache__") || cache("node_modules") || cache("dist") || cache(".astro") || path == "node_modules" || path == "target" || path.starts_with("buck-out/") || path == ".buckconfig.flake" || path == ".safe-push-deps" || path.starts_with(".safe-push-deps/") || path.ends_with(".tsbuildinfo") || (inside_build && compiled) || generated_rules || ((path == "result" || path.starts_with("result-")) && !path.contains('/'))
+}
+
+fn held_by_a_branch(main_dir: &Path, head: &str) -> bool {
+    git_out(main_dir, &["for-each-ref", "--count=1", "--contains", head, "--format=%(refname)", "refs/heads", "refs/remotes"]).is_some_and(|refs| !refs.is_empty())
 }
 
 fn lane_age(tree: &Path, now: SystemTime) -> i64 {

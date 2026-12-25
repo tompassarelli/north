@@ -16,7 +16,7 @@ const USAGE: &str = "usage: north lane remove [--rejected VERDICT] LANE...
 Removes each LANE, a directory directly under a project's worktrees/ (named by its absolute path),
 only when nothing in it is at risk. A registered worktree must be clean, hold no ignored file
 beyond build output and caches, have every commit on main, a change main already holds or a landed ticket from this host naming
-the head it still has, and be neither locked, nor waiting in the land queue, nor the cwd of a live process: it is removed
+the head it still has (a detached head that any local or remote-tracking branch holds counts as held), and be neither locked, nor waiting in the land queue, nor the cwd of a live process: it is removed
 with its branch, as `north lane reap` does but with no minimum age. A lane it keeps whose tip is
 on main, or whose change main already holds, loses its git-ignored target/ at once unless a
 process holds it open, so a landed lane leaves no build output behind. A directory git no longer
