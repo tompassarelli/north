@@ -54,6 +54,7 @@ impl Gate {
 pub enum Destination {
     Default,
     Other,
+    EmptyOrigin,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -75,6 +76,9 @@ impl SecretScannerMissing {
 pub fn plan(facts: &GateFacts) -> Result<Vec<Gate>, SecretScannerMissing> {
     if !facts.betterleaks_on_path {
         return Err(SecretScannerMissing);
+    }
+    if facts.destination == Destination::EmptyOrigin {
+        return Ok(vec![Gate::LandChecks, Gate::Secrets, Gate::Sealed, Gate::Denylist, Gate::CommitEmail]);
     }
     let landing = facts.destination == Destination::Default;
     let mut gates = vec![Gate::Language];

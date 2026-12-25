@@ -165,7 +165,7 @@ impl Preflight<'_> {
         let identity = &outgoing.identity;
         let gates = Gates::new(self.shell, &identity.root);
         let facts = GateFacts {
-            destination: Destination::Default,
+            destination: if self.empty_origin(outgoing) { Destination::EmptyOrigin } else { Destination::Default },
             land_checks_present: gates.land_checks_present(),
             betterleaks_on_path: self.shell.processes.on_path("betterleaks"),
         };
@@ -190,6 +190,13 @@ impl Preflight<'_> {
             range,
         };
         Ok(Lane { gates, target, outgoing, lane_gates, scan_gates, nothing_outgoing: !destination_oid.is_empty() && destination_oid == outgoing.head })
+    }
+
+    fn empty_origin(&self, outgoing: &Outgoing) -> bool {
+        match self.mode {
+            Mode::PublishRoot => true,
+            Mode::DryRun => matches!(outgoing.snapshot, Snapshot::Absent) && self.shell.origin.listing("origin", &["refs/heads/*"]).is_ok_and(|branches| branches.trim().is_empty()),
+        }
     }
 
     fn lane_gate(&self, target: &Target, gate: Gate) -> Result<Outcome, Stop> {
