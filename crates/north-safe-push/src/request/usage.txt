@@ -1,6 +1,7 @@
 Usage: safe-push [--dry-run | --check-only] [--to BRANCH] [--keep-lane] [--wait] [--message FILE | --several-commits REASON]
        safe-push [--dry-run] --tag NAME
        safe-push [--dry-run] --delete-tag NAME
+       safe-push --import [--dry-run]
        safe-push abandon [BRANCH | scratch/NAME | --superseded BRANCH [--by COMMIT]]
 
 Scan secrets and private values and run the landing checks, then push the current

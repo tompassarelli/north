@@ -5,6 +5,7 @@ use crate::landing::{candidate, preflight, route};
 use crate::landing::south_ledger;
 use crate::publication::run as publication;
 use crate::request::{self, Arguments, Plan};
+use crate::import;
 use crate::restore;
 use crate::shell::Shell;
 use crate::tags::{publish, release};
@@ -18,6 +19,7 @@ pub fn run(arguments: &[String], host: &HostFacts) -> u8 {
     match arguments {
         [verb, rest @ ..] if verb == "abandon" => (host.abandon)(rest),
         [flag, rest @ ..] if flag == "--restore" => restore::run(rest, &shell),
+        [flag, rest @ ..] if flag == "--import" => import::run(rest, &shell),
         [flag, rest @ ..] if flag == "--enqueue" => route::ticket(rest),
         [flag, base, head] if flag == "--publication-scan" => gates::publication_scan(base, head),
         [flag, ..] if flag == "--publication-scan" => {

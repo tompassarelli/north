@@ -12,7 +12,7 @@ use crate::session::cancel::watch_for_cancel;
 use crate::session::output_log::claim;
 use crate::shell::{Shell, github};
 use crate::shell::files::Pushed;
-use crate::shell::origin::{Hooks, Push};
+use crate::shell::origin::{Hooks, Push, Snapshot};
 
 pub fn run(arguments: &[String], shell: &Shell) -> u8 {
     watch_for_cancel();
@@ -104,7 +104,7 @@ impl Publisher<'_> {
         if !self.shell.processes.on_path("betterleaks") {
             return Err(refuse("safe-push: betterleaks not on PATH — refusing to push without a secret scan"));
         }
-        if refusals.is_empty() && outgoing.base == outgoing.head {
+        if refusals.is_empty() && outgoing.snapshot == Snapshot::Object(outgoing.head.clone()) {
             println!("safe-push: nothing to push ({} already at origin {})", outgoing.head, outgoing.destination_ref);
             return Ok(Published { head: outgoing.head, to: to.to_owned(), nothing: true });
         }

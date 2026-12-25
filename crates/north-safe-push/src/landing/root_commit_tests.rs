@@ -9,7 +9,7 @@ use crate::shell::processes::{Child, Finished, Live, Processes};
 use crate::shell::settings::Settings;
 use crate::shell::{Shell, files, git, github, origin};
 
-fn git_in(root: &Path, args: &[&str]) -> String {
+pub(crate) fn git_in(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -50,7 +50,7 @@ impl Processes for ChecksPass {
     }
 }
 
-fn shell(lane: &Path, state: &Path) -> Shell {
+pub(crate) fn shell(lane: &Path, state: &Path) -> Shell {
     let settings = Settings {
         state_home: state.to_path_buf(),
         mirrors: state.join("mirrors"),
@@ -65,8 +65,8 @@ fn shell(lane: &Path, state: &Path) -> Shell {
         land_offload: false,
     };
     Shell {
-        git: Box::new(git::Live::new(Path::new("."))),
-        origin: Box::new(origin::Live::new(Path::new("."))),
+        git: Box::new(git::Live::new(lane)),
+        origin: Box::new(origin::Live::new(lane)),
         github: Box::new(github::Live),
         files: Box::new(files::Live::new(&settings.state_home)),
         processes: Box::new(ChecksPass),

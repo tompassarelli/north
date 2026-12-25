@@ -7,4 +7,4 @@ pub mod south_ledger;
 mod squash_tests;
 
 #[cfg(test)]
-mod root_commit_tests;
+pub(crate) mod root_commit_tests;
