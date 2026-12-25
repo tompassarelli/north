@@ -1,6 +1,8 @@
 mod agy;
 mod claude;
+mod contract_probe;
 mod github;
+mod model_news;
 mod opencode;
 mod pi;
 #[cfg(test)]
@@ -158,11 +160,7 @@ pub(super) fn staged_output(command: &mut Command) -> Option<std::process::Outpu
     None
 }
 
-fn probe(binary: &Path) -> bool {
-    std::env::current_exe().is_ok_and(|north| Command::new(north).arg("contract-probe").arg("--runtime").arg(binary).status().is_ok_and(|status| status.success()))
-}
-
-fn run_vendor(vendor: &dyn Vendor, arguments: &[String]) -> u8 {
+fn run_vendor(vendor: &dyn Vendor, arguments: &[String], promoted: fn(Option<&Path>, &Path)) -> u8 {
     if let [flag] = arguments
         && (flag == "-h" || flag == "--help")
     {
@@ -173,9 +171,13 @@ fn run_vendor(vendor: &dyn Vendor, arguments: &[String]) -> u8 {
         eprintln!("usage: north {}-runtime-update [version|latest]", vendor.name());
         return 64;
     }
-    let request = Install { vendor, network: &Curl, root: &root_for(vendor), probe: &probe };
+    let root = root_for(vendor);
+    let binary = root.join("current").join("bin").join(vendor.name());
+    let previous = fs::canonicalize(&binary).ok();
+    let request = Install { vendor, network: &Curl, root: &root, probe: &contract_probe::passes };
     match install(&request, arguments.first().map_or("latest", String::as_str)) {
         Ok(message) => {
+            promoted(previous.as_deref(), &binary);
             println!("{message}");
             0
         }
@@ -187,17 +189,17 @@ fn run_vendor(vendor: &dyn Vendor, arguments: &[String]) -> u8 {
 }
 
 pub fn run_claude(arguments: &[String]) -> u8 {
-    run_vendor(&Claude, arguments)
+    run_vendor(&Claude, arguments, model_news::announce)
 }
 
 pub fn run_agy(arguments: &[String]) -> u8 {
-    run_vendor(&Agy, arguments)
+    run_vendor(&Agy, arguments, |_, _| {})
 }
 
 pub fn run_pi(arguments: &[String]) -> u8 {
-    run_vendor(&Pi, arguments)
+    run_vendor(&Pi, arguments, |_, _| {})
 }
 
 pub fn run_opencode(arguments: &[String]) -> u8 {
-    run_vendor(&Opencode, arguments)
+    run_vendor(&Opencode, arguments, |_, _| {})
 }
